@@ -305,3 +305,33 @@ export function sliderRange(unit, meters) {
   const value = meters / UNITS[unit].meters;
   return { min, max: Math.max(max, Math.ceil(value * 1.25)), step, value: Math.max(min, Math.round(value / step) * step) };
 }
+
+// --- The person's own list of common sizes ---
+
+// A name to offer for a size being saved: "Cylinder, 22 fl oz".
+export function suggestName(item, volumeUnit = 'floz') {
+  const shape = item.shape === 'cylinder' ? 'Cylinder' : 'Box';
+  return `${shape}, ${fromVolume(volume(item), volumeUnit)} ${VOLUME_UNITS[volumeUnit].label}`;
+}
+
+const sound = (value) => typeof value === 'number' && value > 0 && value <= 3;
+
+// A saved list, checked: anything that could not be drawn is dropped. Null when there is no usable list,
+// which means the built-in one.
+export function cleanPresets(saved) {
+  if (!Array.isArray(saved)) return null;
+  return saved.flatMap((preset) => {
+    const item = preset?.item;
+    const keys = item?.shape === 'cylinder' ? ['diameter', 'height'] : item?.shape === 'box' ? ['length', 'width', 'height'] : null;
+    if (!keys || !keys.every((key) => sound(item[key])) || typeof preset.id !== 'string') return [];
+    const name = String(preset.name ?? '').trim().slice(0, 40);
+    return [{ id: preset.id, name: name || suggestName(item), item: Object.fromEntries([['shape', item.shape], ...keys.map((key) => [key, item[key]])]) }];
+  });
+}
+
+// "7 1/4 × 4 3/4 × 1 3/4 in", for a row in the list.
+export function formatSize(item, unit) {
+  const keys = item.shape === 'cylinder' ? ['diameter', 'height'] : ['length', 'width', 'height'];
+  const label = ` ${UNITS[unit].label}`;
+  return keys.map((key) => formatLength(item[key], unit).replace(label, '')).join(' × ') + label;
+}
