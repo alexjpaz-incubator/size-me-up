@@ -1,7 +1,7 @@
 // Keeps the app's own files so it opens without a connection. Shows the kept copy at once and
 // fetches a fresh one. When the fresh one is a newer version, the open pages are told, so they can
 // switch to it without anyone having to reload an installed app by hand.
-const CACHE = 'size-me-up-32';
+const CACHE = 'size-me-up-33';
 
 // What tells one version of a file from the next.
 const stamp = (response) => response.headers.get('etag') ?? `${response.headers.get('last-modified')}/${response.headers.get('content-length')}`;
