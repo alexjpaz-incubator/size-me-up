@@ -1,6 +1,6 @@
 import { createScene } from './scene.js';
 import {
-  GRIP_MAX, HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, describeParts, formatLength, fromMeters, fromVolume,
+  HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, describeParts, formatLength, fromMeters, fromVolume,
   keepVolume, parseLength, parseVolume, scaleToVolume, sizedThing, sliderRange, toMeters, volume,
 } from './size.js';
 
@@ -94,7 +94,7 @@ function show({ refit = true } = {}) {
   $('open-things').textContent = beside.length ? `Compare (${beside.length})` : 'Compare';
   $('hand-row').hidden = !state.things.includes('hand');
   $('placement-note').textContent = state.placement === 'inside'
-    ? `The things stand inside the item, to show what fits. A hand wraps around a cylinder up to ${formatLength(GRIP_MAX, state.unit)} across, and carries anything else on its palm.`
+    ? `The things stand inside the item, to show what fits. A hand wraps around a cylinder it can grip, and carries anything wider, shorter or boxy on its palm.`
     : 'The things stand in a row next to the item.';
   save();
 }

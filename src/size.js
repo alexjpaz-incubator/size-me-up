@@ -245,6 +245,7 @@ export function fitParts(item, thing) {
 export const fitWords = (item, thing) => join(fitParts(item, thing));
 
 export const GRIP_MAX = 0.11; // the widest cylinder a hand is drawn wrapped around
+export const GRIP_MIN_HEIGHT = 0.06; // and the shortest: a lid or a puck lies on the palm instead
 
 // Where everything goes. `placement` is 'beside' (a row, the item first) or 'inside' (the things stand in
 // the item; the hand wraps around a cylinder it can grip, and otherwise lies under the item, palm up).
@@ -261,7 +262,8 @@ export function arrange(item, things, placement = 'beside', gap = 0.03) {
   }
   const hand = things.find((thing) => thing.id === 'hand');
   const scale = hand?.scale ?? 1;
-  const grip = Boolean(hand) && item.shape === 'cylinder' && item.diameter <= GRIP_MAX;
+  const grip = Boolean(hand) && item.shape === 'cylinder' && item.diameter <= GRIP_MAX * scale
+    && item.height >= GRIP_MIN_HEIGHT * scale;
   const lift = hand && !grip ? hand.h : 0;
   const others = things.filter((thing) => thing.id !== 'hand');
   const total = others.reduce((sum, thing) => sum + thing.w, 0) + 0.01 * Math.max(0, others.length - 1);
