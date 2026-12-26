@@ -92,6 +92,7 @@ export const THINGS = [
   { id: 'phone', name: 'Phone', a: 'a phone', w: 0.072, d: 0.15, h: 0.008, flat: true, ink: ['#5b45c9', '#c3b0ff'] },
   { id: 'plate', name: 'Dinner plate', a: 'a dinner plate', w: 0.267, d: 0.267, h: 0.025, flat: true, ink: ['#7a4a6b', '#f3b6dc'] },
   { id: 'paper', name: 'Letter paper', a: 'a sheet of letter paper', w: 0.2159, d: 0.2794, h: 0.0002, flat: true, ink: ['#2a6a3c', '#a5e3b0'] },
+  { id: 'burrito', name: 'Burrito', a: 'a burrito', w: 0.165, d: 0.07, h: 0.062, flat: true, ink: ['#8a4b14', '#f2b56b'] },
 ];
 
 export const HAND_LENGTH = 0.189; // an average adult hand, wrist crease to fingertip
@@ -380,4 +381,12 @@ export function formatSize(item, unit) {
   const keys = item.shape === 'cylinder' ? ['diameter', 'height'] : isFlat(item) ? ['length', 'width'] : ['length', 'width', 'height'];
   const label = ` ${UNITS[unit].label}`;
   return keys.map((key) => formatLength(item[key], unit).replace(label, '')).join(' × ') + label;
+}
+
+// How a picture of this shape (width over height) covers a sheet of that shape without stretching: the
+// share of the picture shown each way, and where that share starts. The middle is kept.
+export function coverCrop(pictureAspect, sheetAspect) {
+  const across = Math.min(1, sheetAspect / pictureAspect);
+  const up = Math.min(1, pictureAspect / sheetAspect);
+  return { repeat: [across, up], offset: [(1 - across) / 2, (1 - up) / 2] };
 }

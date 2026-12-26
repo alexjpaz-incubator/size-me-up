@@ -271,3 +271,16 @@ test('a sheet held up is pinched at the top edge or the side, and the rest stay 
   // A container is untouched by any of this.
   assert.equal(arrange(PRESETS[0].item, [hand], 'inside').things[0].pose, 'palm');
 });
+
+test('a picture covers the sheet without stretching, keeping its middle', async () => {
+  const { coverCrop } = await import('../src/size.js');
+  assert.deepEqual(coverCrop(1, 1), { repeat: [1, 1], offset: [0, 0] });
+  assert.deepEqual(coverCrop(2, 1), { repeat: [0.5, 1], offset: [0.25, 0] }); // wide picture, square sheet
+  assert.deepEqual(coverCrop(1, 2), { repeat: [1, 0.5], offset: [0, 0.25] }); // square picture, wide sheet
+});
+
+test('the burrito is a thing to compare with, lying down', () => {
+  const burrito = THINGS.find((thing) => thing.id === 'burrito');
+  assert.ok(burrito.flat);
+  assert.equal(compare(PRESETS[0].item, burrito), 'About as long as a burrito, and 1.5 times as wide.');
+});

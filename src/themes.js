@@ -104,6 +104,13 @@ export const SKINS = {
     { id: 'mitt-knit', name: 'Knitted mitten', body: [0x8f97a3, 0x8f97a3], pattern: 'knit', rough: 1, joint: [0x5f6772, 0x5f6772], dot: 'repeating-linear-gradient(60deg, #8f97a3 0 3px, #c9cfd8 3px 5px)' },
     { id: 'mitt-wool', name: 'Red wool mitten', body: [0xb5303a, 0xcf4852], rough: 1, joint: [0xf4f1ea, 0xf4f1ea] },
   ],
+  burrito: [
+    { id: 'tortilla', name: 'Tortilla', body: [0xffffff, 0xffffff], pattern: 'tortilla', dot: 'radial-gradient(circle at 35% 40%, #b98a52 18%, #ecd3a4 20%)' },
+    { id: 'foil-half', name: 'Half in foil', body: [0xffffff, 0xffffff], pattern: 'tortilla', foil: 'half', dot: 'linear-gradient(90deg, #ecd3a4 50%, #cfd3d8 50%)' },
+    { id: 'foil', name: 'In foil', body: [0xcfd3d8, 0xe2e6ec], metal: true, foil: 'all' },
+    { id: 'spinach', name: 'Spinach wrap', body: [0x8fae5c, 0xa5c470], rough: 0.9 },
+    { id: 'tomato', name: 'Tomato wrap', body: [0xd98a5a, 0xe89c6c], rough: 0.9 },
+  ],
   card: [
     { id: 'teal', name: 'Teal', body: [0x2f6f8f, 0x35b8c6] },
     { id: 'black', name: 'Black', body: [0x1c1d22, 0x3a3d48] },

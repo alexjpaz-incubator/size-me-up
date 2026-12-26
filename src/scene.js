@@ -2,7 +2,7 @@
 // same row stand on a real counter in AR.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { UNITS, arrange, footprint, formatLength, isFlat } from './size.js';
+import { UNITS, arrange, coverCrop, footprint, formatLength, isFlat } from './size.js';
 import { handModelOf, resolveTheme, skinOf } from './themes.js';
 import { buildGripHand, buildHand, buildPinchHand } from './hands.js';
 
@@ -44,6 +44,17 @@ function pattern(name) {
     for (let y = 40; y < height; y += name === 'grid' ? 16 : 14) { pen.beginPath(); pen.moveTo(0, y); pen.lineTo(width, y); pen.stroke(); }
     if (name === 'grid') for (let x = 16; x < width; x += 16) { pen.beginPath(); pen.moveTo(x, 0); pen.lineTo(x, height); pen.stroke(); }
     if (name === 'lined') { pen.strokeStyle = '#e88f8f'; pen.beginPath(); pen.moveTo(34, 0); pen.lineTo(34, height); pen.stroke(); }
+  } else if (name === 'tortilla') {
+    // Flour tortilla off the griddle: pale, with toasted patches. The same patches every time.
+    pen.fillStyle = '#ecd3a4';
+    pen.fillRect(0, 0, width, height);
+    for (let spot = 0; spot < 46; spot += 1) {
+      const [x, y, r] = [(spot * 97) % width, (spot * 61) % height, 5 + ((spot * 13) % 12)];
+      pen.fillStyle = `rgba(150, 96, 44, ${0.18 + ((spot * 7) % 10) / 28})`;
+      pen.beginPath();
+      pen.ellipse(x, y, r, r * 0.7, spot, 0, Math.PI * 2);
+      pen.fill();
+    }
   } else if (name === 'apps') {
     // A home screen: a soft sky and rows of rounded squares. No real app's icon.
     const sky = pen.createLinearGradient(0, 0, 0, height);
@@ -91,6 +102,29 @@ const BUILDERS = {
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.0002, 0.009), material(skin.id === 'gold' ? 0xf4f1e6 : 0xe3c46a, { metalness: 0.6, roughness: 0.3 }));
     stripe.position.set(-0.026, 0.0009, -0.004);
     group.add(card, stripe);
+    return group;
+  },
+  // Rolled and tucked, lying on its seam: about 6 1/2 in long.
+  burrito(skin) {
+    const group = new THREE.Group();
+    const [radius, length] = [0.034, 0.165];
+    const roll = (r, more) => {
+      const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, length - radius * 2, 12, 28), more);
+      mesh.rotation.z = Math.PI / 2;
+      return mesh;
+    };
+    const body = roll(radius, surface(skin, { roughness: skin.metal ? 0.45 : 0.9, ...(skin.pattern ? { map: pattern(skin.pattern) } : {}) }));
+    const holder = new THREE.Group().add(body);
+    if (skin.foil === 'half') {
+      // Foil over one end, to hold it by.
+      const foil = roll(radius + 0.0012, material([0xcfd3d8, 0xe2e6ec], { metalness: 0.7, roughness: 0.45 }));
+      foil.scale.y = 0.55; // the capsule's own long way, before it is laid down
+      foil.position.x = length * 0.225 + 0.0006;
+      holder.add(foil);
+    }
+    holder.scale.set(1, 0.91, 1.03); // it settles a little under its own weight
+    holder.position.y = radius * 0.91;
+    group.add(holder);
     return group;
   },
   phone(skin) {
@@ -194,14 +228,36 @@ export function createScene(canvas, labelLayer) {
     group.clear();
   }
 
-  function buildItem(item, unit) {
+  // One picture at a time is kept as a texture; a new one replaces it.
+  let kept = null;
+  function pictureTexture(url, crop) {
+    if (kept?.url !== url) {
+      kept?.texture.dispose();
+      const texture = new THREE.TextureLoader().load(url, () => draw());
+      texture.colorSpace = THREE.SRGBColorSpace;
+      kept = { url, texture };
+    }
+    kept.texture.repeat.set(...crop.repeat);
+    kept.texture.offset.set(...crop.offset);
+    return kept.texture;
+  }
+
+  function buildItem(item, unit, picture) {
     const { w, d, h } = footprint(item);
     const tint = colors();
     const geometry = item.shape === 'cylinder'
       ? new THREE.CylinderGeometry(w / 2, w / 2, h, 64)
       : new THREE.BoxGeometry(w, h, d);
     const group = new THREE.Group();
-    const solid = new THREE.Mesh(geometry, material(tint.item, { transparent: true, opacity: isFlat(item) ? 0.9 : tint.opacity, depthWrite: false, emissive: tint.glow }));
+    const plain = material(tint.item, { transparent: true, opacity: isFlat(item) ? 0.9 : tint.opacity, depthWrite: false, emissive: tint.glow });
+    let faces = plain;
+    if (isFlat(item) && picture) {
+      // Their picture on both faces, covering the sheet without stretching.
+      const crop = coverCrop(picture.aspect, w / d);
+      const front = new THREE.MeshBasicMaterial({ map: pictureTexture(picture.url, crop) });
+      faces = [plain, plain, front, front, plain, plain];
+    }
+    const solid = new THREE.Mesh(geometry, faces);
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 30), new THREE.LineBasicMaterial({ color: tint.edge }));
     solid.position.y = h / 2;
     edges.position.y = h / 2;
@@ -356,18 +412,18 @@ export function createScene(canvas, labelLayer) {
     const things = inAR && ar.itemOnly ? [] : next.things;
     const size = arrange(item, things, placement, handPose, undefined, pinch);
     const list = [];
-    const built = buildItem(item, unit);
+    const built = buildItem(item, unit, next.picture);
     built.group.position.set(size.item.x, size.item.y, 0);
     const depth = footprint(item).d;
     if (size.item.upright) {
       // A held sheet stands on its near edge: what was its width now goes up.
-      built.group.rotation.x = -Math.PI / 2;
+      built.group.rotation.x = Math.PI / 2; // its top face toward us, its far edge up
       built.group.position.y = size.item.y + depth / 2;
     }
     row.add(built.group);
     for (const [text, x, y, z] of built.marks) {
       const position = size.item.upright
-        ? new THREE.Vector3(size.item.x + x, size.item.y + depth / 2 + z, -y)
+        ? new THREE.Vector3(size.item.x + x, size.item.y + depth / 2 - z, y)
         : new THREE.Vector3(size.item.x + x, size.item.y + y, z);
       list.push({ text, kind: 'size', position });
     }

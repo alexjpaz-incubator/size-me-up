@@ -31,6 +31,7 @@ try {
 
   <section id="panel-size" class="panel" aria-labelledby="size-h" hidden>
     <div class="panel-top"><h2 id="size-h">How much it holds</h2><button type="button" class="quiet" data-close>Done</button></div>
+    <div id="holds-part">
     <div class="row">
       <label class="field"><span>Holds</span>
         <input id="holds" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></label>
@@ -38,6 +39,14 @@ try {
     </div>
     <label class="switch"><input id="keep" type="checkbox"><span>Keep holding this much when a size changes</span></label>
     <p class="small">Type 22oz or 650 ml and the shape resizes to fit. That is the inside, filled to the brim, so a real container is a little bigger.</p>
+    </div>
+    <div id="picture-part" hidden>
+      <p class="small">Put your own picture on the sheet, such as the sticker's art. It fills the sheet without stretching, and stays on this device.</p>
+      <label class="tool wide file"><input id="picture-file" type="file" accept="image/*"><span id="picture-choose">Choose a picture</span></label>
+      <button id="picture-remove" type="button" class="quiet" hidden>Remove the picture</button>
+      <p id="picture-undo" class="small" hidden>Picture removed. <button id="picture-undo-button" type="button" class="quiet">Undo</button></p>
+      <p id="picture-note" class="small" role="status"></p>
+    </div>
     <h3>Exact size</h3>
     <div id="fields" class="row"></div>
   </section>
