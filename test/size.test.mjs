@@ -160,7 +160,7 @@ test('inside: the hand grips a cylinder it can hold, and carries the rest on its
   assert.equal(held.item.y, 0);
   assert.equal(held.things[0].x, 0);
   assert.ok(held.width > cup.diameter);
-  assert.match(describe(cup, hand, 'inside', 'grip'), /^In a hand\. /);
+  assert.match(describe(cup, hand, 'inside', 'grip'), /^Held\. .* as long as a hand, /);
 
   const box = { shape: 'box', length: 0.2, width: 0.12, height: 0.05 };
   const carried = arrange(box, [can, hand], 'inside');
@@ -169,6 +169,9 @@ test('inside: the hand grips a cylinder it can hold, and carries the rest on its
   assert.equal(carried.things[0].y, hand.h);
   close(carried.height, hand.h + can.h);
   assert.equal(arrange({ ...cup, diameter: 0.2 }, [hand], 'inside').things[0].pose, 'palm');
+  // A puck 3 3/8 in across and 3/4 in tall is narrow enough to grip, but too short: it lies on the palm.
+  assert.equal(arrange({ shape: 'cylinder', diameter: 0.0857, height: 0.019 }, [hand], 'inside').things[0].pose, 'palm');
+  assert.equal(arrange({ ...cup, height: 0.06 }, [hand], 'inside').things[0].pose, 'grip');
 
   const row = arrange(box, [can, hand]);
   assert.deepEqual(row.things.map((t) => t.pose), ['flat', 'flat']);
@@ -183,4 +186,19 @@ test('sliders cover common sizes and stretch for big ones', async () => {
   assert.equal(sliderRange('in', 0.508).max, 25);
   assert.deepEqual(sliderRange('cm', 0.123), { min: 1, max: 40, step: 0.5, value: 12.5 });
   assert.equal(sliderRange('in', 0.001).value, 0.5);
+});
+
+test('the words come in pieces that can be colored and tapped', async () => {
+  const { compareParts, describeParts } = await import('../src/size.js');
+  const [can, hand] = THINGS;
+  const item = { shape: 'box', length: 0.132, width: 0.066, height: 0.061 };
+  const parts = compareParts(item, can);
+  assert.deepEqual(parts.filter((part) => part.kind === 'amount').map((part) => part.text), ['Half', '2 times']);
+  assert.deepEqual(parts.find((part) => part.kind === 'thing'), { text: 'a soda can', kind: 'thing', id: 'can' });
+  assert.equal(parts.map((part) => part.text).join(''), compare(item, can));
+  const inside = describeParts(item, can, 'inside', 'flat');
+  assert.deepEqual(inside[0], { text: 'A soda can', kind: 'thing', id: 'can' });
+  assert.equal(inside.find((part) => part.kind === 'amount').text, 'too tall');
+  assert.equal(describeParts(item, hand, 'inside', 'palm').filter((part) => part.kind === 'thing').length, 1);
+  for (const thing of THINGS) assert.match(thing.ink.join(), /^#[0-9a-f]{6},#[0-9a-f]{6}$/);
 });

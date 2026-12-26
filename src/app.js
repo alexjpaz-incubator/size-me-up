@@ -1,6 +1,6 @@
 import { createScene } from './scene.js';
 import {
-  GRIP_MAX, HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, describe, formatLength, fromMeters, fromVolume,
+  HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, describeParts, formatLength, fromMeters, fromVolume,
   keepVolume, parseLength, parseVolume, scaleToVolume, sizedThing, sliderRange, toMeters, volume,
 } from './size.js';
 
@@ -27,6 +27,7 @@ const initial = {
   placement: 'beside',
   labels: true,
   words: true,
+  theme: 'auto', // or 'light', 'dark'
 };
 
 function load() {
@@ -46,16 +47,44 @@ const save = () => {
 
 const scene = createScene($('view'), $('labels'));
 
+// The thing whose name was tapped in the words: its model lights up. Not kept between visits.
+let highlight = '';
+
+const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+const isNight = () => state.theme === 'dark' || (state.theme === 'auto' && prefersDark.matches);
+function applyTheme() {
+  document.documentElement.dataset.theme = isNight() ? 'dark' : 'light';
+  for (const meta of all('meta[name="theme-color"]')) meta.content = isNight() ? '#0e1117' : '#f6f4ef';
+  scene.setNight(isNight());
+}
+prefersDark.addEventListener('change', () => {
+  applyTheme();
+  show({ refit: false });
+});
+
 const things = () => THINGS.filter((thing) => state.things.includes(thing.id)).map((thing) => sizedThing(thing, state.hand));
 
 // Draws the picture and every readout from `state`. refit: false leaves the camera alone.
 function show({ refit = true } = {}) {
   const beside = things();
-  scene.update({ item: state.item, things: beside, unit: state.unit, placement: state.placement, labels: state.labels, refit });
+  if (!state.things.includes(highlight)) highlight = '';
+  scene.update({ item: state.item, things: beside, unit: state.unit, placement: state.placement, labels: state.labels, refit, highlight });
   const poses = arrange(state.item, beside, state.placement).things;
   $('compare').replaceChildren(...(state.words ? beside : []).map((thing, index) => {
     const line = document.createElement('li');
-    line.textContent = describe(state.item, thing, state.placement, poses[index].pose);
+    line.append(...describeParts(state.item, thing, state.placement, poses[index].pose).map((part) => {
+      if (part.kind === 'amount') return Object.assign(document.createElement('b'), { className: 'amount', textContent: part.text });
+      if (part.kind !== 'thing') return part.text;
+      // The name is a button in the thing's own color: it lights up the model, and again to let go.
+      const name = Object.assign(document.createElement('button'), { type: 'button', className: 'thing', textContent: part.text });
+      name.style.setProperty('--ink', thing.ink[isNight() ? 1 : 0]);
+      name.setAttribute('aria-pressed', String(highlight === thing.id));
+      name.addEventListener('click', () => {
+        highlight = highlight === thing.id ? '' : thing.id;
+        show({ refit: false });
+      });
+      return name;
+    }));
     return line;
   }));
   $('grid-note').textContent = `Each square is ${UNITS[state.unit].gridLabel}.`;
@@ -65,7 +94,7 @@ function show({ refit = true } = {}) {
   $('open-things').textContent = beside.length ? `Compare (${beside.length})` : 'Compare';
   $('hand-row').hidden = !state.things.includes('hand');
   $('placement-note').textContent = state.placement === 'inside'
-    ? `The things stand inside the item, to show what fits. A hand wraps around a cylinder up to ${formatLength(GRIP_MAX, state.unit)} across, and carries anything else on its palm.`
+    ? `The things stand inside the item, to show what fits. A hand wraps around a cylinder it can grip, and carries anything wider, shorter or boxy on its palm.`
     : 'The things stand in a row next to the item.';
   save();
 }
@@ -146,6 +175,7 @@ function drawControls() {
   pressed('[data-shape]', 'shape', state.item.shape);
   pressed('[data-unit]', 'unit', state.unit);
   pressed('[data-placement]', 'placement', state.placement);
+  pressed('[data-theme-choice]', 'themeChoice', state.theme);
   for (const chip of all('[data-thing]')) chip.setAttribute('aria-pressed', String(state.things.includes(chip.dataset.thing)));
   $('volume-unit').value = state.volumeUnit;
   $('keep').checked = state.holds !== null;
@@ -212,6 +242,14 @@ const choose = (selector, key, stateKey) => {
 };
 choose('[data-unit]', 'unit', 'unit');
 choose('[data-placement]', 'placement', 'placement');
+for (const button of all('[data-theme-choice]')) {
+  button.addEventListener('click', () => {
+    state.theme = button.dataset.themeChoice;
+    applyTheme();
+    drawControls();
+    show({ refit: false });
+  });
+}
 
 const toggle = (id, stateKey) => $(id).addEventListener('change', () => {
   state[stateKey] = $(id).checked;
@@ -290,7 +328,7 @@ function measure() {
   const top = Math.round($('top').getBoundingClientRect().bottom);
   scene.setInsets(sideways.matches
     ? { right: Math.round(dock.width), bottom: 0, top: Math.min(top, 60) }
-    : { right: 0, bottom: Math.round(dock.height), top: Math.min(top, 140) });
+    : { right: 0, bottom: Math.round(dock.height), top: Math.min(top, 200) });
 }
 new ResizeObserver(measure).observe($('dock'));
 new ResizeObserver(measure).observe($('top'));
@@ -344,6 +382,7 @@ offline();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 
+applyTheme();
 drawControls();
 measure();
 show();

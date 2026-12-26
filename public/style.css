@@ -7,13 +7,14 @@
   --safe-t: env(safe-area-inset-top); --safe-b: env(safe-area-inset-bottom);
   --safe-l: env(safe-area-inset-left); --safe-r: env(safe-area-inset-right);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #161a18; --surface: #202623; --tint: #2a2e45; --text: #e9ece9; --muted: #9aa49f; --line: #333b37; --line-strong: #737d77;
-    --accent: #a9b4ff; --accent-ink: #10201a; --warn: #f0b866; --bad: #f2a9a4;
-    --glass: #202623eb;
-  }
+/* Night. Blue-black, so the item's indigo and each thing's own color stand out. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1117; --surface: #181d27; --tint: #252c3d; --text: #e8ebf2; --muted: #98a1b3; --line: #2a3242; --line-strong: #6b7588;
+  --accent: #9aa8ff; --accent-ink: #0d1330; --warn: #f0b866; --bad: #f2a9a4;
+  --glass: #181d27e6;
 }
+:root[data-theme="light"] { color-scheme: light; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
@@ -38,8 +39,14 @@ button { cursor: pointer; }
 
 #top { position: absolute; top: 0; left: 0; right: 0; padding: calc(8px + var(--safe-t)) calc(12px + var(--safe-r)) 0 calc(12px + var(--safe-l)); pointer-events: none; }
 .title { display: flex; align-items: center; gap: 8px; }
-#compare { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; justify-items: start; }
-#compare li { background: var(--glass); backdrop-filter: blur(8px); border-radius: 14px; padding: 6px 12px; font-size: .9rem; font-weight: 600; box-shadow: 0 1px 3px #0002; max-width: 100%; }
+/* Three lines show; with more things the list scrolls, so the picture is never buried. */
+#compare { list-style: none; margin: 6px -4px 0; padding: 2px 4px 4px; display: grid; gap: 6px; justify-items: start; max-height: 9.2rem; overflow-y: auto; pointer-events: auto; scrollbar-width: none; }
+#compare:empty { display: none; }
+#compare li { pointer-events: auto; background: var(--glass); backdrop-filter: blur(8px); border-radius: 14px; padding: 5px 12px; font-size: .85rem; font-weight: 600; box-shadow: 0 1px 3px #0002; max-width: 100%; }
+/* In the words: amounts lean toward the app's color, and each thing's name is a button in its own. */
+.amount { font-weight: 700; color: color-mix(in srgb, var(--accent) 70%, var(--text)); }
+.thing { border: 0; background: none; padding: 6px 2px; margin: -6px 0; font-weight: 700; color: var(--ink); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+.thing[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 8px; padding-inline: 6px; text-decoration: none; }
 #grid-note { margin: 6px 2px; font-size: .8rem; }
 
 /* The always-there controls. */
