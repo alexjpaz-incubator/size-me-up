@@ -1075,7 +1075,45 @@ $('install').addEventListener('click', async () => {
 });
 drawInstall();
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+// --- New versions: an installed app has no reload button, so it looks for one itself ---
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js');
+  let front = performance.now(); // when the page was last opened or brought back
+  let waiting = 0;
+  let asked = false; // the person pressed "Check for an update"
+  // Asks for the app's two files again. The service worker answers from its copy and tells us if the
+  // one from the network is newer.
+  const look = () => Promise.all(['./', 'app.js'].map((path) => fetch(path).catch(() => null)));
+  // Everything on screen is saved as it changes, so loading again loses nothing. It is done at once only
+  // while nobody is in the middle of something: just opened, just back, or not looking.
+  const idle = () => document.hidden || asked || performance.now() - front < 8000;
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data?.type !== 'newer') return;
+    clearTimeout(waiting);
+    waiting = setTimeout(() => {
+      if (idle()) location.reload();
+      else $('update-ready').hidden = false;
+    }, 400); // both files arrive close together: one reload for the two
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (!$('update-ready').hidden) location.reload();
+      return;
+    }
+    front = performance.now();
+    look();
+  });
+  $('update-ready').addEventListener('click', () => location.reload());
+  $('update-check').hidden = false;
+  $('update-check').addEventListener('click', async () => {
+    asked = true;
+    $('update-note').textContent = 'Looking for a newer version.';
+    await look();
+    // A newer one reloads the page within a moment; still here after that means there is none.
+    setTimeout(() => { asked = false; $('update-note').textContent = navigator.onLine ? 'This is the newest version.' : 'No connection. Try again when you are online.'; }, 2500);
+  });
+}
 
 applyTheme();
 drawControls();

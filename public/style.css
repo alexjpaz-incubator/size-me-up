@@ -189,3 +189,9 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 /* Scenes are a drawer at the bottom: two rows of chips that slide sideways, the picture whole above. */
 #panel-scenes .strip { margin: 0 -16px; padding: 2px 16px 6px; }
 #panel-scenes h3 { margin: 6px 0 6px; }
+
+/* A newer version arrived while the app was in use: one tap loads it. */
+#update-ready { margin: 8px 0 0; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+.top-chip.round { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+.top-chip.round[aria-expanded="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }

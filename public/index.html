@@ -25,10 +25,11 @@ try {
 
   <header id="top">
     <div class="title"><h1>Size Me Up</h1><p id="offline" class="badge" hidden>Offline</p>
-      <button id="open-scenes" type="button" class="chip top-chip" data-open="panel-scenes" aria-expanded="false">Scenes</button>
+      <button id="open-scenes" type="button" class="chip top-chip round" data-open="panel-scenes" aria-expanded="false" aria-label="Scenes" title="Scenes"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 15l-4.5-4.5L8 19"/></svg></button>
       <div class="seg units" role="group" aria-label="Units"><button type="button" data-unit="in" aria-label="Inches">in</button><button type="button" data-unit="cm" aria-label="Centimeters">cm</button></div></div>
     <ul id="compare" aria-label="How it compares"></ul>
     <p id="say" role="status" hidden></p>
+    <button id="update-ready" type="button" class="chip top-chip" hidden>New version. Tap to load it</button>
     <p id="grid-note" class="small"></p>
   </header>
 
@@ -113,6 +114,9 @@ try {
     <h3>On your home screen</h3>
     <button id="install" type="button" class="tool wide" hidden>Install Size Me Up</button>
     <p id="install-note" class="small">To install, open the browser's menu and choose "Add to Home screen" or "Install app".</p>
+    <h3>Updates</h3>
+    <button id="update-check" type="button" class="tool wide" hidden>Check for an update</button>
+    <p id="update-note" class="small" role="status">The app looks for a newer version each time you open it or come back to it.</p>
     <p id="ar-note" class="small" hidden>To see it on your counter through the camera, open this in Chrome on an Android phone.</p>
   </section>
 
