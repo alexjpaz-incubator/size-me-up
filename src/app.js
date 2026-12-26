@@ -11,6 +11,24 @@ const all = (selector) => document.querySelectorAll(selector);
 const STORE = 'size-me-up';
 const CSS_KEYS = Object.keys(THEMES.find((one) => one.css).css);
 
+// The picture on a sheet, { url, aspect }: kept apart from the rest, since it is big.
+const PICTURE = 'size-me-up-picture';
+let picture = null;
+let removedPicture = null;
+try {
+  const saved = JSON.parse(localStorage.getItem(PICTURE));
+  if (typeof saved?.url === 'string' && saved.url.startsWith('data:image/') && saved.aspect > 0) picture = saved;
+} catch { /* none kept */ }
+function keepPicture() {
+  try {
+    if (picture) localStorage.setItem(PICTURE, JSON.stringify(picture));
+    else localStorage.removeItem(PICTURE);
+    return true;
+  } catch {
+    return false; // no room, or storage is off: it still shows until the page is closed
+  }
+}
+
 const FIELDS = {
   box: [['length', 'Length'], ['width', 'Width'], ['height', 'Height']],
   cylinder: [['diameter', 'Across'], ['height', 'Height']],
@@ -92,7 +110,7 @@ function show({ refit = true } = {}) {
   const beside = things();
   if (!state.things.includes(highlight)) highlight = '';
   scene.update({ item: state.item, things: beside, unit: state.unit, placement: state.placement, handPose: state.handPose, pinch: state.pinch, labels: state.labels, refit, highlight,
-    skins: state.skins, style: state.style, handModel: state.handModel });
+    skins: state.skins, style: state.style, handModel: state.handModel, picture });
   const poses = arrange(state.item, beside, state.placement, state.handPose, undefined, state.pinch).things;
   $('compare').replaceChildren(...(state.words ? beside : []).map((thing, index) => {
     const line = document.createElement('li');
@@ -114,7 +132,13 @@ function show({ refit = true } = {}) {
   $('grid-note').textContent = `Each square is ${UNITS[state.unit].gridLabel}.`;
   const holds = fromVolume(state.holds ?? volume(state.item), state.volumeUnit);
   if (document.activeElement !== $('holds')) $('holds').value = holds;
-  $('open-size').textContent = isFlat(state.item) ? 'Lies flat' : `Holds ${holds} ${VOLUME_UNITS[state.volumeUnit].label}`;
+  $('size-h').textContent = isFlat(state.item) ? 'The sheet' : 'How much it holds';
+  $('holds-part').hidden = isFlat(state.item);
+  $('picture-part').hidden = !isFlat(state.item);
+  $('picture-choose').textContent = picture ? 'Choose another picture' : 'Choose a picture';
+  $('picture-remove').hidden = !picture;
+  $('picture-undo').hidden = !removedPicture;
+  $('open-size').textContent = isFlat(state.item) ? (picture ? 'Change picture' : 'Add a picture') : `Holds ${holds} ${VOLUME_UNITS[state.volumeUnit].label}`;
   $('open-things').textContent = beside.length ? `Compare (${beside.length})` : 'Compare';
   $('hand-row').hidden = !state.things.includes('hand');
   $('pose-row').hidden = !state.things.includes('hand') || state.placement !== 'inside';
@@ -627,6 +651,49 @@ const offline = () => { $('offline').hidden = navigator.onLine; };
 window.addEventListener('online', offline);
 window.addEventListener('offline', offline);
 offline();
+
+// --- A picture on the sheet ---
+
+// Made small enough to keep: at most 1024 across, as a JPEG on white.
+async function readPicture(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const pen = canvas.getContext('2d');
+  pen.fillStyle = '#ffffff';
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  return { url: canvas.toDataURL('image/jpeg', 0.85), aspect: canvas.width / canvas.height };
+}
+$('picture-file').addEventListener('change', async () => {
+  const [file] = $('picture-file').files;
+  $('picture-file').value = ''; // so the same file can be chosen again
+  if (!file) return;
+  try {
+    picture = await readPicture(file);
+    removedPicture = null;
+    $('picture-note').textContent = keepPicture() ? '' : 'There was no room to keep this picture. It will show until you close the app.';
+  } catch {
+    $('picture-note').textContent = 'That file could not be read as a picture.';
+  }
+  show({ refit: false });
+});
+$('picture-remove').addEventListener('click', () => {
+  removedPicture = picture;
+  picture = null;
+  keepPicture();
+  $('picture-note').textContent = '';
+  show({ refit: false });
+});
+$('picture-undo-button').addEventListener('click', () => {
+  picture = removedPicture;
+  removedPicture = null;
+  keepPicture();
+  show({ refit: false });
+});
 
 // --- Installing: the browser says when it is ready to; the button then asks it to ---
 
