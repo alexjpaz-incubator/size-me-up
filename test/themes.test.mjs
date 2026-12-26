@@ -79,3 +79,10 @@ test('there is a family of pastel themes, and effects start at none', () => {
   assert.equal(effectOf('stars').id, 'stars');
   assert.equal(effectOf('gone'), EFFECTS[0]);
 });
+
+test('every thing to compare with has its own picture', async () => {
+  const { THINGS } = await import('../src/size.js');
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../src/icons.js', import.meta.url), 'utf8');
+  for (const thing of THINGS) assert.match(source, new RegExp(`\\n  ${thing.id}: [\'\`]<`), thing.id);
+});
