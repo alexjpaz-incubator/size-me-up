@@ -55,7 +55,9 @@ export function formatVolume(cubicMeters) {
   return `${ounces} fl oz (${metric})`;
 }
 
+const PAPER = 0.0003; // the thickness of a sheet of card or a sticker
 const inches = (l, w, h) => ({ shape: 'box', length: l * 0.0254, width: w * 0.0254, height: h * 0.0254 });
+const sheet = (l, w) => ({ shape: 'box', length: l * 0.0254, width: w * 0.0254, height: PAPER });
 const round = (d, h) => ({ shape: 'cylinder', diameter: d * 0.0254, height: h * 0.0254 });
 
 // Outside sizes of common containers. They vary by maker, so these are starting points.
@@ -68,7 +70,18 @@ export const PRESETS = [
   { id: 'deli-32', name: '32 oz deli cup', item: round(4.5, 5.5) },
   { id: 'jar-pint', name: 'Pint jar', item: round(3.25, 5.25) },
   { id: 'jar-quart', name: 'Quart jar', item: round(3.75, 7) },
+  // Paper things lie flat. `with` names the things to show beside one when it is picked: a bank card,
+  // since nearly everyone knows its size.
+  { id: 'sticker-2', name: 'Sticker, 2 × 2 in', item: sheet(2, 2), with: ['card'] },
+  { id: 'sticky-3', name: 'Sticky note, 3 × 3 in', item: sheet(3, 3), with: ['card'] },
+  { id: 'business-card', name: 'Business card', item: sheet(3.5, 2), with: ['card'] },
+  { id: 'index-3x5', name: 'Index card, 3 × 5 in', item: sheet(5, 3), with: ['card'] },
+  { id: 'photo-4x6', name: 'Photo, 4 × 6 in', item: sheet(6, 4), with: ['card'] },
+  { id: 'half-letter', name: 'Half letter, 5 1/2 × 8 1/2 in', item: sheet(8.5, 5.5), with: ['card'] },
 ];
+
+// An item this thin is a sheet: it is sized by length and width alone, and compared by them.
+export const isFlat = (item) => item.shape === 'box' && item.height < 0.003;
 
 // `ink` is the color of its name in the words, by day and by night; its model lights up in the same color.
 // Things most people can picture. `flat` ones lie on the counter, so they are compared by length, not height.
@@ -130,8 +143,10 @@ export function compareParts(item, thing) {
   const size = footprint(item);
   const long = Math.max(size.w, size.d);
   const short = Math.min(size.w, size.d);
+  // A sheet has no height worth comparing: beside something upright, its length goes against that height.
   const [first, second, firstWord, secondWord] = thing.flat
     ? [long / Math.max(thing.w, thing.d), short / Math.min(thing.w, thing.d), 'long', 'wide']
+    : isFlat(item) ? [long / thing.h, short / Math.max(thing.w, thing.d), 'long', 'wide']
     : [size.h / thing.h, long / Math.max(thing.w, thing.d), 'tall', 'wide'];
   return [
     { text: capitalize(ratioWords(first)), kind: 'amount' },
@@ -310,6 +325,7 @@ export function sliderRange(unit, meters) {
 
 // A name to offer for a size being saved: "Cylinder, 22 fl oz".
 export function suggestName(item, volumeUnit = 'floz') {
+  if (isFlat(item)) return `Sheet, ${formatLength(item.length, 'in').replace(' in', '')} × ${formatLength(item.width, 'in')}`;
   const shape = item.shape === 'cylinder' ? 'Cylinder' : 'Box';
   return `${shape}, ${fromVolume(volume(item), volumeUnit)} ${VOLUME_UNITS[volumeUnit].label}`;
 }
@@ -325,13 +341,19 @@ export function cleanPresets(saved) {
     const keys = item?.shape === 'cylinder' ? ['diameter', 'height'] : item?.shape === 'box' ? ['length', 'width', 'height'] : null;
     if (!keys || !keys.every((key) => sound(item[key])) || typeof preset.id !== 'string') return [];
     const name = String(preset.name ?? '').trim().slice(0, 40);
-    return [{ id: preset.id, name: name || suggestName(item), item: Object.fromEntries([['shape', item.shape], ...keys.map((key) => [key, item[key]])]) }];
+    const beside = Array.isArray(preset.with) ? preset.with.filter((id) => THINGS.some((thing) => thing.id === id)) : [];
+    return [{
+      id: preset.id,
+      name: name || suggestName(item),
+      item: Object.fromEntries([['shape', item.shape], ...keys.map((key) => [key, item[key]])]),
+      ...(beside.length ? { with: beside } : {}),
+    }];
   });
 }
 
 // "7 1/4 × 4 3/4 × 1 3/4 in", for a row in the list.
 export function formatSize(item, unit) {
-  const keys = item.shape === 'cylinder' ? ['diameter', 'height'] : ['length', 'width', 'height'];
+  const keys = item.shape === 'cylinder' ? ['diameter', 'height'] : isFlat(item) ? ['length', 'width'] : ['length', 'width', 'height'];
   const label = ` ${UNITS[unit].label}`;
   return keys.map((key) => formatLength(item[key], unit).replace(label, '')).join(' × ') + label;
 }

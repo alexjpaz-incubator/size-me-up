@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PRESETS, THINGS, compare, flOz, footprint, formatLength, formatVolume, fromMeters, layout, parseLength,
+  PRESETS, THINGS, isFlat, compare, flOz, footprint, formatLength, formatVolume, fromMeters, layout, parseLength,
   ratioWords, sizedThing, toMeters, volume,
 } from '../src/size.js';
 
@@ -230,4 +230,21 @@ test('the person\'s own sizes are named, listed and checked', async () => {
     null,
   ]);
   assert.deepEqual(mixed, [{ id: 'a', name: 'My jar', item: cup }, { id: 'b', name: 'Cylinder, 26.4 fl oz', item: cup }]);
+});
+
+test('paper presets lie flat, bring a bank card, and are compared by length and width', async () => {
+  const { cleanPresets, formatSize, suggestName } = await import('../src/size.js');
+  const sticker = PRESETS.find((preset) => preset.id === 'sticker-2');
+  assert.ok(isFlat(sticker.item));
+  assert.deepEqual(sticker.with, ['card']);
+  assert.ok(!isFlat(PRESETS[0].item));
+  assert.ok(!isFlat({ shape: 'cylinder', diameter: 0.05, height: 0.001 }));
+  const card = THINGS.find((thing) => thing.id === 'card');
+  assert.equal(compare(sticker.item, card), 'Two thirds as long as a bank card, and about as wide.');
+  const can = THINGS.find((thing) => thing.id === 'can');
+  assert.match(compare(sticker.item, can), /as long as a soda can/);
+  assert.equal(formatSize(sticker.item, 'in'), '2 × 2 in');
+  assert.equal(suggestName(sticker.item), 'Sheet, 2 × 2 in');
+  // A saved list keeps the company, and drops names of things that don't exist.
+  assert.deepEqual(cleanPresets([{ ...sticker, with: ['card', 'nope'] }])[0].with, ['card']);
 });
