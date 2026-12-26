@@ -5,7 +5,7 @@ import { COMPARISONS, SCENES, comparisonAt, sceneParts } from './size.js';
 import {
   HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, cleanPresets, describeParts, formatLength, formatSize,
   LOOKS, fromMeters, fromVolume, isFlat, lookOf, suggestName,
-  capacity, fillOf, keepVolume, parseLength, parseVolume, scaleToVolume, shapeFor, sizedThing, sliderRange, toMeters, volume,
+  capacity, fillOf, formed, keepVolume, parseLength, parseVolume, scaleToVolume, shapeFor, sizedThing, sliderRange, toMeters, volume,
 } from './size.js';
 
 const $ = (id) => document.getElementById(id);
@@ -324,7 +324,7 @@ function usePreset(preset) {
   state.holds = null;
   // A bin is told in gallons; a cup picked after it goes back to fluid ounces.
   if (preset.unit in VOLUME_UNITS) state.volumeUnit = preset.unit;
-  else if (state.volumeUnit === 'gal') state.volumeUnit = 'floz';
+  else if (state.volumeUnit === 'gal' || state.volumeUnit === 'l') state.volumeUnit = 'floz';
   // A preset can bring its own company: a sticker is shown with a bank card alone, right beside it.
   // What was there before comes back with the next preset that brings none.
   if (preset.with) {
@@ -460,7 +460,7 @@ $('shape-menu').addEventListener('change', () => {
   const held = state.holds ?? (named ? named[0] * VOLUME_UNITS[named[1]].cubicMeters : capacity(state.item));
   state.item = { ...state.item, look };
   // Keeping an amount, or turning into a deli cup or takeout box: the shape that amount really comes in.
-  if (state.holds !== null || look === 'deli' || look === 'takeout') state.item = shapeFor(state.item, held);
+  if (state.holds !== null || formed(look)) state.item = shapeFor(state.item, held);
   state.preset = '';
   drawSizes();
   drawControls();
