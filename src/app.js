@@ -144,7 +144,13 @@ function show({ refit = true } = {}) {
     return line;
   }));
   $('grid-note').textContent = `Each square is ${UNITS[state.unit].gridLabel}.`;
-  const holds = fromVolume(state.holds ?? volume(state.item), state.volumeUnit);
+  // A size picked from the list holds what its name says. The shape is its outside, which as a plain box
+  // or cylinder would hold more, so the note says which number is which.
+  const named = state.holds === null ? presets().find((preset) => preset.id === state.preset)?.holds : null;
+  const outside = fromVolume(volume(state.item), state.volumeUnit);
+  const holds = named ? fromVolume(named[0] * VOLUME_UNITS[named[1]].cubicMeters, state.volumeUnit) : fromVolume(state.holds ?? volume(state.item), state.volumeUnit);
+  $('holds-note').hidden = !named || holds === outside;
+  $('holds-note').textContent = `The picture shows the outside of the container. It holds ${holds} ${VOLUME_UNITS[state.volumeUnit].label}; a plain shape that size, filled to the brim, would hold ${outside}.`;
   if (document.activeElement !== $('holds')) $('holds').value = holds;
   $('size-h').textContent = isFlat(state.item) ? 'The sheet' : 'The item';
   drawLooks();
