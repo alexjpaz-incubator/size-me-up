@@ -455,23 +455,29 @@ export function createScene(canvas, labelLayer) {
     clear(row);
     clear(ground);
     // In the camera view the things can be left out, to hold a real one (or a real hand) beside the item.
-    const things = inAR && ar.itemOnly ? [] : next.things;
-    const size = arrange(item, things, placement, handPose, undefined, pinch);
+    // `solo` is one thing to show by itself, while its look is being chosen: no item, nothing else.
+    const solo = !inAR && next.solo ? next.solo : null;
+    const things = solo ? [solo] : inAR && ar.itemOnly ? [] : next.things;
+    const size = solo
+      ? { item: { x: 0, y: 0 }, things: [{ x: 0, y: 0, z: 0, pose: 'flat' }], width: solo.w, depth: solo.d, height: solo.h }
+      : arrange(item, things, placement, handPose, undefined, pinch);
     const list = [];
-    const built = buildItem(item, unit, next.picture);
-    built.group.position.set(size.item.x, size.item.y, 0);
-    const depth = footprint(item).d;
-    if (size.item.upright) {
-      // A held sheet stands on its near edge: what was its width now goes up.
-      built.group.rotation.x = Math.PI / 2; // its top face toward us, its far edge up
-      built.group.position.y = size.item.y + depth / 2;
-    }
-    row.add(built.group);
-    for (const [text, x, y, z] of built.marks) {
-      const position = size.item.upright
-        ? new THREE.Vector3(size.item.x + x, size.item.y + depth / 2 - z, y)
-        : new THREE.Vector3(size.item.x + x, size.item.y + y, z);
-      list.push({ text, kind: 'size', position });
+    if (!solo) {
+      const built = buildItem(item, unit, next.picture);
+      built.group.position.set(size.item.x, size.item.y, 0);
+      const depth = footprint(item).d;
+      if (size.item.upright) {
+        // A held sheet stands on its near edge: what was its width now goes up.
+        built.group.rotation.x = Math.PI / 2; // its top face toward us, its far edge up
+        built.group.position.y = size.item.y + depth / 2;
+      }
+      row.add(built.group);
+      for (const [text, x, y, z] of built.marks) {
+        const position = size.item.upright
+          ? new THREE.Vector3(size.item.x + x, size.item.y + depth / 2 - z, y)
+          : new THREE.Vector3(size.item.x + x, size.item.y + y, z);
+        list.push({ text, kind: 'size', position });
+      }
     }
     things.forEach((thing, index) => {
       const place = size.things[index];
