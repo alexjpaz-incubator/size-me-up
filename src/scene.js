@@ -2,7 +2,7 @@
 // same row stand on a real counter in AR.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { UNITS, arrange, footprint, formatLength } from './size.js';
+import { UNITS, arrange, footprint, formatLength, isFlat } from './size.js';
 import { handModelOf, resolveTheme, skinOf } from './themes.js';
 import { buildGripHand, buildHand } from './hands.js';
 
@@ -197,7 +197,7 @@ export function createScene(canvas, labelLayer) {
       ? new THREE.CylinderGeometry(w / 2, w / 2, h, 64)
       : new THREE.BoxGeometry(w, h, d);
     const group = new THREE.Group();
-    const solid = new THREE.Mesh(geometry, material(tint.item, { transparent: true, opacity: tint.opacity, depthWrite: false, emissive: tint.glow }));
+    const solid = new THREE.Mesh(geometry, material(tint.item, { transparent: true, opacity: isFlat(item) ? 0.9 : tint.opacity, depthWrite: false, emissive: tint.glow }));
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 30), new THREE.LineBasicMaterial({ color: tint.edge }));
     solid.position.y = h / 2;
     edges.position.y = h / 2;
@@ -205,7 +205,7 @@ export function createScene(canvas, labelLayer) {
     const size = (meters) => formatLength(meters, unit);
     const marks = item.shape === 'cylinder'
       ? [[`Across ${size(w)}`, 0, h, 0], [`H ${size(h)}`, -w / 2, h / 2, 0]]
-      : [[`L ${size(w)}`, 0, 0, d / 2], [`W ${size(d)}`, -w / 2, h, 0], [`H ${size(h)}`, -w / 2, h / 2, d / 2]];
+      : [[`L ${size(w)}`, 0, 0, d / 2], [`W ${size(d)}`, -w / 2, h, 0], ...(isFlat(item) ? [] : [[`H ${size(h)}`, -w / 2, h / 2, d / 2]])];
     return { group, marks };
   }
 

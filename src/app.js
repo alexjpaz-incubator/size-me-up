@@ -2,7 +2,7 @@ import { createScene } from './scene.js';
 import { HAND_MODELS, SKINS, STYLES, THEMES, handModelOf, resolveTheme, skinOf } from './themes.js';
 import {
   HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, cleanPresets, describeParts, formatLength, formatSize,
-  fromMeters, fromVolume, suggestName,
+  fromMeters, fromVolume, isFlat, suggestName,
   keepVolume, parseLength, parseVolume, scaleToVolume, sizedThing, sliderRange, toMeters, volume,
 } from './size.js';
 
@@ -35,6 +35,7 @@ const initial = {
   skins: {}, // thing id to skin id, for the ones the person changed
   handModel: HAND_MODELS[0].id, // the hand's shape: an id from themes.js
   handPose: 'auto', // or 'grip', 'palm': how the hand holds the item when things are inside
+  thingsBefore: null, // what was compared before a preset brought its own things
   presets: null, // the person's own list of common sizes; null means the built-in one
 };
 
@@ -112,7 +113,7 @@ function show({ refit = true } = {}) {
   $('grid-note').textContent = `Each square is ${UNITS[state.unit].gridLabel}.`;
   const holds = fromVolume(state.holds ?? volume(state.item), state.volumeUnit);
   if (document.activeElement !== $('holds')) $('holds').value = holds;
-  $('open-size').textContent = `Holds ${holds} ${VOLUME_UNITS[state.volumeUnit].label}`;
+  $('open-size').textContent = isFlat(state.item) ? 'Lies flat' : `Holds ${holds} ${VOLUME_UNITS[state.volumeUnit].label}`;
   $('open-things').textContent = beside.length ? `Compare (${beside.length})` : 'Compare';
   $('hand-row').hidden = !state.things.includes('hand');
   $('pose-row').hidden = !state.things.includes('hand') || state.placement !== 'inside';
@@ -143,6 +144,7 @@ function syncSizes(skip) {
     const range = sliderRange(state.unit, state.item[key]);
     if (slider !== skip) Object.assign(slider, { min: range.min, max: range.max, step: range.step, value: range.value });
     $(`o-${key}`).textContent = formatLength(state.item[key], state.unit);
+    slider.parentElement.hidden = key === 'height' && isFlat(state.item); // a sheet has no height to slide
     const field = $(`f-${key}`);
     if (field !== skip && field !== document.activeElement) field.value = fromMeters(state.item[key], state.unit);
   }
@@ -238,6 +240,16 @@ function usePreset(preset) {
   state.item = { ...preset.item };
   state.preset = preset.id;
   state.holds = null;
+  // A preset can bring its own company: a sticker is shown with a bank card alone, right beside it.
+  // What was there before comes back with the next preset that brings none.
+  if (preset.with) {
+    state.thingsBefore ??= state.things;
+    state.things = [...preset.with];
+  } else if (state.thingsBefore) {
+    state.things = state.thingsBefore;
+    state.thingsBefore = null;
+  }
+  if (isFlat(state.item)) state.placement = 'beside'; // nothing fits inside a sheet
   drawControls();
   show();
 }
@@ -333,6 +345,7 @@ $('preset-reset').addEventListener('click', () => {
 $('things').append(...THINGS.map((thing) => {
   const button = chip(thing.name, { thing: thing.id });
   button.addEventListener('click', () => {
+    state.thingsBefore = null; // their own choice now: nothing to bring back
     state.things = state.things.includes(thing.id)
       ? state.things.filter((id) => id !== thing.id)
       : [...state.things, thing.id];
