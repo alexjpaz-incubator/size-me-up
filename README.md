@@ -21,7 +21,7 @@ The picture fills the screen and the controls float on it, upright or on its sid
   and the hand becomes yours.
 - **Settings** has the looks: a theme for the page and the picture (Auto, Light, Dark, Neon, Pastel,
   Blueprint, Sunset), how the things are drawn (Real, Clay, Glass, Lines), and a skin for each thing, such as
-  a striped can, a hand in five skin tones, lined paper or a phone with its screen on.
+  a striped can, a hand in six shapes (jointed, simple, mitten, blocky, paper, bones) with skin tones, rubber gloves, robots, wood and mittens, lined paper or a phone with its screen on.
 - **Settings** also turns the sizes on the picture and the words ("A third as tall as a soda can, and 3 times as
   wide.") on and off, and switches inches and centimeters.
 - In the words, each thing's name has its own color: tap it and its model lights up in that color, with a
@@ -46,6 +46,7 @@ the deployed app.
 | Path | What |
 |---|---|
 | `src/size.js` | units, volume, the presets, the things to compare with, and the words. No drawing; this is what the tests cover |
+| `src/hands.js` | the hand's shapes, flat and gripping, and its patterns |
 | `src/themes.js` | the themes, the skins of the things and the model styles; add one by adding to its list |
 | `src/scene.js` | the 3D picture and AR ([three.js](https://threejs.org), MIT). One unit is one meter |
 | `src/app.js` | the page |
