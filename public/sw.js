@@ -1,6 +1,6 @@
 // Keeps the app's own files so it opens without a connection. Shows the kept copy at once and
 // fetches a fresh one for next time.
-const CACHE = 'size-me-up-13';
+const CACHE = 'size-me-up-14';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
