@@ -13,6 +13,12 @@ test('typing a product finds it in the list, whatever the order of the words', (
   assert.deepEqual(findProducts(''), []);
   assert.deepEqual(findProducts('zzz'), []);
   assert.equal(findProducts('owala')[0].sure, 'about');
+  // An insulated bottle is a tumbler, never a soda bottle.
+  for (const word of ['owala', 'hydro flask', 'yeti', 'stanley']) assert.ok(findProducts(word).every((one) => ['flask', 'tumbler'].includes(one.item.look)), word);
+  assert.equal(findProducts('owala').length, 5);
+  assert.equal(findProducts('owala sway')[0].item.look, 'tumbler');
+  assert.equal(findProducts('owala swing')[0].name, 'Owala FreeSip Sway 30 oz');
+  assert.equal(findProducts('owala 24')[0].item.look, 'flask');
 });
 
 test('every product in the list is a sound size that holds about what it says', () => {
