@@ -201,3 +201,16 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 
 #panel-scenes .seg { margin: 4px 0 12px; }
 #panel-scenes #area-note { margin: 6px 0 0; }
+
+/* --- Pictures of the things, and Compare as a popover that rises from its own button --- */
+.thing-icon { display: inline-grid; place-items: center; flex: none; }
+.chip.with-icon { display: inline-flex; align-items: center; gap: 8px; }
+.picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.chip.thing-pick { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 72px; padding: 8px 2px; border-radius: 16px; font-size: .78rem; line-height: 1.15; text-align: center; white-space: normal; }
+@media not ((orientation: landscape) and (max-height: 560px)) {
+  #panel-things { left: calc(8px + var(--safe-l)); right: auto; margin: 0; width: min(360px, calc(100% - 16px)); bottom: calc(var(--tap) + 24px + var(--safe-b)); max-height: calc(100% - var(--tap) - 48px - var(--safe-t) - var(--safe-b)); transform-origin: 28px 100%; animation: pop .16s ease-out; z-index: 3; }
+  /* The tail that ties the popover to its button. */
+  #open-things[aria-expanded="true"]::before { content: ""; position: absolute; left: 50%; bottom: calc(100% + 2px); width: 16px; height: 16px; background: var(--surface); transform: translateX(-50%) rotate(45deg); border-radius: 3px; z-index: 4; }
+}
+@keyframes pop { from { transform: scale(.9); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #panel-things { animation: none; } }

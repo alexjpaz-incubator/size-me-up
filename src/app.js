@@ -1,5 +1,6 @@
 import { createScene } from './scene.js';
 import { EFFECTS, HAND_MODELS, SKINS, effectOf, STYLES, THEMES, handModelOf, resolveTheme, skinOf } from './themes.js';
+import { thingIcon } from './icons.js';
 import { COMPARISONS, SCENES, comparisonAt, sceneParts } from './size.js';
 import {
   HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, cleanPresets, describeParts, formatLength, formatSize,
@@ -432,7 +433,9 @@ $('preset-reset').addEventListener('click', () => {
 });
 
 $('things').append(...THINGS.map((thing) => {
-  const button = chip(thing.name, { thing: thing.id });
+  const button = chip('', { thing: thing.id });
+  button.classList.add('thing-pick');
+  button.append(thingIcon(thing.id, 28) ?? '', Object.assign(document.createElement('span'), { textContent: thing.name }));
   button.addEventListener('click', () => {
     if (!isFlat(state.item)) state.thingsBefore = null; // their own choice now: nothing to bring back
     const chosen = state.things.includes(thing.id);
@@ -649,13 +652,17 @@ function useComparison(one, title = one.name) {
 }
 // Both lists are in the Scenes panel, opened from the top: whole pictures first, then ways to see this size.
 $('comparisons').append(...COMPARISONS.map((one) => {
-  const button = chip(one.name, { comparison: one.id });
+  const button = chip('', { comparison: one.id });
+  button.classList.add('with-icon');
+  button.append(thingIcon(one.things[0], 20) ?? '', one.name);
   button.addEventListener('click', () => useComparison(one));
   return button;
 }));
 let sceneNow = ''; // the scene last picked, until something about the picture changes
 $('scenes').append(...SCENES.map((scene) => {
-  const button = chip(scene.name, { scene: scene.id });
+  const button = chip('', { scene: scene.id });
+  button.classList.add('with-icon');
+  button.append(thingIcon(sceneParts(scene).comparison.things[0], 20) ?? '', scene.name);
   button.addEventListener('click', () => {
     const { item, preset, comparison } = sceneParts(scene);
     if (item.shape !== state.item.shape) state.other = state.item;
