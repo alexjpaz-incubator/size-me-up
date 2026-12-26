@@ -248,3 +248,26 @@ test('paper presets lie flat, bring a bank card, and are compared by length and 
   // A saved list keeps the company, and drops names of things that don't exist.
   assert.deepEqual(cleanPresets([{ ...sticker, with: ['card', 'nope'] }])[0].with, ['card']);
 });
+
+test('a sheet held up is pinched at the top edge or the side, and the rest stay beside it', async () => {
+  const { arrange, describe, sizedThing } = await import('../src/size.js');
+  const sticker = PRESETS.find((preset) => preset.id === 'sticker-2').item;
+  const hand = sizedThing(THINGS.find((thing) => thing.id === 'hand'));
+  const card = THINGS.find((thing) => thing.id === 'card');
+  const top = arrange(sticker, [hand, card], 'inside', 'auto', undefined, 'top');
+  assert.equal(top.item.upright, true);
+  assert.equal(top.things[0].pose, 'pinch-top');
+  assert.equal(top.things[0].x, top.item.x);
+  assert.ok(top.things[0].y > top.item.y + sticker.width / 2 && top.things[0].y < top.item.y + sticker.width);
+  assert.equal(top.things[1].pose, 'flat');
+  assert.ok(top.things[1].x - card.w / 2 > top.item.x + sticker.length / 2);
+  const side = arrange(sticker, [hand, card], 'inside', 'auto', undefined, 'side');
+  assert.equal(side.things[0].pose, 'pinch-side');
+  assert.ok(side.things[0].x < side.item.x && side.things[0].x > side.item.x - sticker.length / 2);
+  assert.match(describe(sticker, hand, 'inside', 'pinch-top'), /^Pinched\. /);
+  assert.equal(describe(sticker, card, 'inside', 'flat'), 'Two thirds as long as a bank card, and about as wide.');
+  // Without a hand there is nobody to hold it: it lies beside, as before.
+  assert.deepEqual(arrange(sticker, [card], 'inside'), arrange(sticker, [card], 'beside'));
+  // A container is untouched by any of this.
+  assert.equal(arrange(PRESETS[0].item, [hand], 'inside').things[0].pose, 'palm');
+});

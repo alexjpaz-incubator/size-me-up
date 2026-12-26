@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { UNITS, arrange, footprint, formatLength, isFlat } from './size.js';
 import { handModelOf, resolveTheme, skinOf } from './themes.js';
-import { buildGripHand, buildHand } from './hands.js';
+import { buildGripHand, buildHand, buildPinchHand } from './hands.js';
 
 // The picture's colors come from the theme (themes.js); `night` picks the lighter of a [day, night] pair.
 let palette = resolveTheme('light').scene;
@@ -347,20 +347,29 @@ export function createScene(canvas, labelLayer) {
   // refit: false keeps the camera where it is, so a slider shows the item itself growing.
   function update(next) {
     const { item, unit, placement = 'beside', handPose = 'auto', labels: showLabels = true, refit = true, highlight = '' } = next;
-    const { skins = {}, style = 'real' } = next;
+    const { skins = {}, style = 'real', pinch = 'top' } = next;
     const handModel = handModelOf(next.handModel).id;
     lit = [];
     clear(row);
     clear(ground);
     // In the camera view the things can be left out, to hold a real one (or a real hand) beside the item.
     const things = inAR && ar.itemOnly ? [] : next.things;
-    const size = arrange(item, things, placement, handPose);
+    const size = arrange(item, things, placement, handPose, undefined, pinch);
     const list = [];
     const built = buildItem(item, unit);
     built.group.position.set(size.item.x, size.item.y, 0);
+    const depth = footprint(item).d;
+    if (size.item.upright) {
+      // A held sheet stands on its near edge: what was its width now goes up.
+      built.group.rotation.x = -Math.PI / 2;
+      built.group.position.y = size.item.y + depth / 2;
+    }
     row.add(built.group);
     for (const [text, x, y, z] of built.marks) {
-      list.push({ text, kind: 'size', position: new THREE.Vector3(size.item.x + x, size.item.y + y, z) });
+      const position = size.item.upright
+        ? new THREE.Vector3(size.item.x + x, size.item.y + depth / 2 + z, -y)
+        : new THREE.Vector3(size.item.x + x, size.item.y + y, z);
+      list.push({ text, kind: 'size', position });
     }
     things.forEach((thing, index) => {
       const place = size.things[index];
@@ -369,6 +378,13 @@ export function createScene(canvas, labelLayer) {
       if (place.pose === 'grip') {
         group = buildGripHand(handModel, item.diameter / 2, item.height, thing.scale ?? 1, skinOf('hand', skins), night);
         top = Math.max(item.height, 0.09 * (thing.scale ?? 1));
+      } else if (place.pose.startsWith('pinch')) {
+        // Turned so the forefinger is on the side we look from; for a side pinch the hand comes in level.
+        const hand = buildPinchHand(handModel, skinOf('hand', skins), night);
+        if (place.pose === 'pinch-side') hand.rotation.z = -Math.PI / 2;
+        group = new THREE.Group().add(hand);
+        group.rotation.y = Math.PI;
+        if (thing.scale) group.scale.setScalar(thing.scale);
       } else {
         group = thing.id === 'hand' ? buildHand(handModel, skinOf('hand', skins), night) : BUILDERS[thing.id](skinOf(thing.id, skins));
         if (thing.scale) group.scale.setScalar(thing.scale);

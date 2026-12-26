@@ -122,8 +122,8 @@ function slab(shape, thick, bevel, material) {
   return mesh;
 }
 
-// A flat hand, palm down, fingers pointing away (toward -z), the middle of its palm near the origin.
-export function buildHand(model, look, night) {
+// What every pose is put together with: the hand's surfaces, a group, and ways to lay bones into it.
+function rig(look, night) {
   const { main, joint, nail } = surfaces(look, night);
   const group = new THREE.Group();
   const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); group.add(mesh); return mesh; };
@@ -132,30 +132,66 @@ export function buildHand(model, look, night) {
     mesh.position.copy(from).addScaledVector(direction, length / 2);
     group.add(mesh);
   };
+  // One bone of this kind, standing along y: 'round' and 'joint' are capsules, 'box' a block, 'bone' a thin
+  // rod, 'strip' a band of card, 'mitt' a mitten's pocket (as wide as four fingers) or its thumb.
+  const piece = (kind, r, length, wide = 1) => {
+    if (kind === 'box') return new THREE.Mesh(new THREE.BoxGeometry(r * 2, length * 0.92, r * 1.7), main);
+    if (kind === 'strip') return new THREE.Mesh(new THREE.BoxGeometry(r * 2.15, length * 1.06, 0.003), main);
+    if (kind === 'bone') return new THREE.Mesh(new THREE.CylinderGeometry(r * 0.3, r * 0.3, length, 10), main);
+    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(length - r * 1.2, 0.001), 8, 16), main);
+    mesh.scale.x = wide;
+    return mesh;
+  };
+  const ball = (kind, r, at) => {
+    if (kind === 'bone') add(new THREE.Mesh(new THREE.SphereGeometry(r * 0.58, 14, 10), joint), at.x, at.y, at.z);
+    if (kind === 'joint') add(new THREE.Mesh(new THREE.SphereGeometry(r * 1.08, 16, 12), joint), at.x, at.y, at.z);
+  };
   // Bones end to end from `start`, turned `yaw` outward and bending down a little more at each joint.
-  const run = (start, yaw, lengths, bends, radius, kind) => {
+  // Returns where the last one ends.
+  const run = (start, yaw, lengths, bends, radius, kind, wide = 1) => {
     const at = start.clone();
     let pitch = 0;
     lengths.forEach((length, index) => {
       pitch += bends[index];
       const direction = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       const r = radius * (1 - index * 0.09);
-      if (kind === 'box') laid(new THREE.Mesh(new THREE.BoxGeometry(r * 2, length * 0.92, r * 1.7), main), at, direction, length);
-      else if (kind === 'bone') laid(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.3, r * 0.3, length, 10), main), at, direction, length);
-      else laid(new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(length - r * 1.2, 0.001), 8, 16), main), at, direction, length);
-      if (kind === 'bone') add(new THREE.Mesh(new THREE.SphereGeometry(r * 0.58, 14, 10), joint), at.x, at.y, at.z);
-      if (kind === 'joint') add(new THREE.Mesh(new THREE.SphereGeometry(r * 1.08, 16, 12), joint), at.x, at.y, at.z);
+      laid(piece(kind, r, length, wide), at, direction, length);
+      ball(kind, r, at);
       at.addScaledVector(direction, length);
-      if (kind !== 'box' && kind !== 'bone' && index === lengths.length - 1) {
+      if ((kind === 'round' || kind === 'joint') && index === lengths.length - 1) {
+        // The nail, on the back of the last bone.
+        const back = new THREE.Vector3(Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch));
         const tip = new THREE.Mesh(new THREE.SphereGeometry(r * 0.75, 12, 8), nail);
         tip.scale.set(1, 0.35, 1.3);
-        tip.rotation.y = -yaw;
-        tip.position.copy(at).addScaledVector(direction, -length * 0.42).add(new THREE.Vector3(0, r * 0.82, 0));
+        tip.quaternion.setFromUnitVectors(UP, back).multiply(new THREE.Quaternion().setFromAxisAngle(UP, -yaw));
+        tip.position.copy(at).addScaledVector(direction, -length * 0.42).addScaledVector(back, r * 0.82);
         group.add(tip);
       }
     });
     if (kind === 'bone') add(new THREE.Mesh(new THREE.SphereGeometry(radius * 0.4, 12, 8), joint), at.x, at.y, at.z);
+    return at;
   };
+  // Bones through these points, one after the other: for a thumb that has somewhere to be.
+  const through = (points, radius, kind) => {
+    for (let index = 0; index + 1 < points.length; index += 1) {
+      const direction = points[index + 1].clone().sub(points[index]);
+      const length = direction.length();
+      const r = radius * (1 - index * 0.08);
+      laid(piece(kind === 'strip' ? 'round' : kind, kind === 'strip' ? r * 0.5 : r, length), points[index], direction.normalize(), length);
+      ball(kind, r, points[index]);
+    }
+    if (kind === 'bone') ball(kind, radius * 0.7, points.at(-1));
+  };
+  return { main, joint, nail, group, add, laid, run, through };
+}
+
+// Which kind of bone a shape is made of, given its skin: a wooden or metal jointed hand shows its joints.
+const jointed = (look) => look.pattern === 'wood' || look.pattern === 'walnut' || look.metal;
+const kindOf = (model, look) => ({ blocky: 'box', bones: 'bone', mitten: 'mitt', cutout: 'strip' })[model] ?? (model === 'jointed' && jointed(look) ? 'joint' : 'round');
+
+// A flat hand, palm down, fingers pointing away (toward -z), the middle of its palm near the origin.
+export function buildHand(model, look, night) {
+  const { main, joint, group, add, laid, run } = rig(look, night);
   const fingers = (kind, bends, height, knuckles) => FINGERS.forEach(([length, x, r], index) => {
     if (knuckles) add(new THREE.Mesh(new THREE.SphereGeometry(r * 1.2, 16, 12), kind === 'joint' ? joint : main), x, height + 0.001, 0.003);
     run(new THREE.Vector3(x, height, 0.003), kind === 'box' ? 0 : SPREAD[index], BONES.map((share) => share * length), bends, r, kind);
@@ -169,7 +205,7 @@ export function buildHand(model, look, night) {
 
   if (model === 'jointed') {
     // Three bones a finger, knuckles, nails, a relaxed curl and spread. A wooden one shows its ball joints.
-    const kind = look.pattern === 'wood' || look.pattern === 'walnut' || look.metal ? 'joint' : 'round';
+    const kind = kindOf(model, look);
     add(slab(palmOutline(0.066, 0.086, 0.1, 0.02), 0.026, 0.008, main), 0, 0.008, 0.05);
     const mound = add(new THREE.Mesh(new THREE.SphereGeometry(0.022, 20, 14), main), -0.028, 0.013, 0.07);
     mound.scale.set(0.9, 0.5, 1.4);
@@ -189,7 +225,6 @@ export function buildHand(model, look, night) {
     shape.quadraticCurveTo(-0.04, -length / 2, -0.033, -length / 2);
     add(slab(shape, 0.028, 0.011, main), 0, 0.011, 0.0075);
     run(new THREE.Vector3(-0.034, 0.014, 0.07), -0.95, [0.04, 0.03], [0, 0.05], 0.0135, 'mitt');
-    group.children.at(-1).visible = false; // a mitten's thumb has no nail
     cuff(0.074);
   } else if (model === 'blocky') {
     add(new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.022, 0.096), main), 0, 0.011, 0.052);
@@ -313,8 +348,7 @@ export function buildGripHand(model, radius, height, scale, look, night) {
       mesh.rotation.z = Math.PI / 2;
     }
     piece.add(mesh);
-    const jointed = model === 'jointed' && (look.metal || look.pattern === 'wood' || look.pattern === 'walnut');
-    if (bony || jointed) {
+    if (bony || kindOf(model, look) === 'joint') {
       const ball = new THREE.Mesh(new THREE.SphereGeometry(bony ? r * 0.58 : r * 1.08, 14, 10), joint);
       ball.position.x = (-turn * length) / 2; // where this bone starts
       piece.add(ball);
@@ -352,4 +386,64 @@ export function buildGripHand(model, radius, height, scale, look, night) {
   const thumb = 0.011 * scale;
   chain([0.036 * scale, 0.03 * scale], palmStart, 1, around + (flat ? thick / 2 : bony ? 0.004 * scale : thumb), middle + 0.02 * scale, bone(thumb));
   return group;
+}
+
+// How far each finger bends at its three joints when the forefinger and thumb pinch a sheet.
+const PINCH = [[0.5, 0.8, 0.4], [0.95, 1.3, 0.9], [1.0, 1.35, 0.9], [1.05, 1.4, 0.9]];
+
+// A hand pinching a sheet between forefinger and thumb. The pinch is at the origin and the sheet stands in
+// the plane z = 0: the forefinger comes down on its far side (-z), the thumb on the wrist's side (+z).
+// The palm is level above it, the wrist toward +z.
+export function buildPinchHand(model, look, night) {
+  const { main, joint, group, add, laid, run, through } = rig(look, night);
+  const kind = kindOf(model, look);
+  const lengths = (length) => BONES.map((share) => share * length);
+  let tip;
+  if (model === 'mitten') {
+    // The pocket curls as one, and its tip is the forefinger's.
+    tip = run(new THREE.Vector3(0, 0.014, 0.003), 0, lengths(0.08), PINCH[0], 0.0125, 'mitt', 3.3);
+    tip.x = -0.022;
+    add(slab(palmOutline(0.07, 0.084, 0.1, 0.02), 0.028, 0.011, main), 0, 0.011, 0.05);
+    const cuff = add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.016, 24), joint), 0, 0.014, 0.106);
+    cuff.rotation.x = Math.PI / 2;
+    cuff.scale.set(0.074 / 0.024, 1, 1.1);
+  } else {
+    const height = model === 'cutout' ? 0.0015 : model === 'blocky' ? 0.011 : 0.016;
+    FINGERS.forEach(([length, x, r], index) => {
+      const start = new THREE.Vector3(x, height, 0.003);
+      if (kind === 'round' || kind === 'joint') add(new THREE.Mesh(new THREE.SphereGeometry(r * 1.2, 16, 12), kind === 'joint' ? joint : main), x, height + 0.001, 0.003);
+      const end = run(start, 0, lengths(length), PINCH[index], r, kind);
+      if (index === 0) tip = end;
+    });
+    if (model === 'blocky') {
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.022, 0.096), main), 0, 0.011, 0.052);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.02, 0.014), joint), 0, 0.01, 0.107);
+    } else if (model === 'cutout') {
+      add(slab(palmOutline(0.07, 0.086, 0.105, 0.02), 0.003, 0, main), 0, 0, 0.05);
+    } else if (model === 'bones') {
+      const wrist = new THREE.Vector3(0, 0.014, 0.1);
+      for (const [, x, r] of FINGERS) {
+        const direction = new THREE.Vector3(x, 0.016, 0.003).sub(wrist);
+        const length = direction.length();
+        laid(new THREE.Mesh(new THREE.CylinderGeometry(r * 0.3, r * 0.3, length, 10), main), wrist, direction.normalize(), length);
+      }
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 12), joint), wrist.x, wrist.y, wrist.z);
+    } else {
+      add(slab(palmOutline(0.066, 0.086, 0.1, 0.02), 0.026, 0.008, main), 0, 0.008, 0.05);
+      const mound = add(new THREE.Mesh(new THREE.SphereGeometry(0.022, 20, 14), main), -0.028, 0.011, 0.07);
+      mound.scale.set(0.9, 0.5, 1.4);
+    }
+  }
+  // The thumb leaves the side of the palm, bows outward at its knuckle and meets the forefinger's tip
+  // from the other side of the sheet.
+  const pad = model === 'cutout' ? 0.004 : 0.0125;
+  const target = tip.clone().add(new THREE.Vector3(0.002, 0.004, pad));
+  const base = new THREE.Vector3(model === 'mitten' ? -0.038 : -0.036, 0.008, 0.06);
+  const knuckle = base.clone().lerp(target, 0.45).add(new THREE.Vector3(-0.022, -0.006, 0));
+  const middle = knuckle.clone().lerp(target, 0.55).add(new THREE.Vector3(-0.004, 0, 0));
+  through([base, knuckle, middle, target], model === 'mitten' ? 0.0135 : 0.0112, kind === 'mitt' ? 'round' : kind);
+  if (model === 'bones') through([new THREE.Vector3(0, 0.014, 0.1), base], 0.01, 'bone');
+  // The sheet goes between the two tips.
+  group.position.set(-tip.x, -tip.y, -(tip.z + pad * 0.53));
+  return new THREE.Group().add(group);
 }
