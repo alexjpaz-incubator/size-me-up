@@ -78,6 +78,17 @@ function load() {
 }
 
 const state = load();
+// A link can carry a hand length in millimeters (?hand=200), to set it without typing. It is used once,
+// kept with the rest of the settings, and taken out of the address.
+{
+  const link = new URL(location.href);
+  const millimeters = Number(link.searchParams.get('hand'));
+  if (link.searchParams.has('hand')) {
+    if (millimeters >= 100 && millimeters <= 300) state.hand = millimeters / 1000;
+    link.searchParams.delete('hand');
+    history.replaceState(null, '', link);
+  }
+}
 const save = () => {
   try {
     localStorage.setItem(STORE, JSON.stringify(state));
