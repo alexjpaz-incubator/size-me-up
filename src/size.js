@@ -250,7 +250,8 @@ export const GRIP_MIN_HEIGHT = 0.06; // and the shortest: a lid or a puck lies o
 // Where everything goes. `placement` is 'beside' (a row, the item first) or 'inside' (the things stand in
 // the item; the hand wraps around a cylinder it can grip, and otherwise lies under the item, palm up).
 // Returns the item's and each thing's place, each thing's pose, and the size of the whole.
-export function arrange(item, things, placement = 'beside', gap = 0.03) {
+// `handPose` is 'auto', or the person's own choice of 'grip' or 'palm'. Only a cylinder can be gripped.
+export function arrange(item, things, placement = 'beside', handPose = 'auto', gap = 0.03) {
   const size = footprint(item);
   if (placement !== 'inside') {
     const row = layout(item, things, gap);
@@ -262,8 +263,8 @@ export function arrange(item, things, placement = 'beside', gap = 0.03) {
   }
   const hand = things.find((thing) => thing.id === 'hand');
   const scale = hand?.scale ?? 1;
-  const grip = Boolean(hand) && item.shape === 'cylinder' && item.diameter <= GRIP_MAX * scale
-    && item.height >= GRIP_MIN_HEIGHT * scale;
+  const grippable = item.diameter <= GRIP_MAX * scale && item.height >= GRIP_MIN_HEIGHT * scale;
+  const grip = Boolean(hand) && item.shape === 'cylinder' && handPose !== 'palm' && (handPose === 'grip' || grippable);
   const lift = hand && !grip ? hand.h : 0;
   const others = things.filter((thing) => thing.id !== 'hand');
   const total = others.reduce((sum, thing) => sum + thing.w, 0) + 0.01 * Math.max(0, others.length - 1);

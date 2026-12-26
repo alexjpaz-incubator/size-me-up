@@ -28,6 +28,7 @@ const initial = {
   labels: true,
   words: true,
   theme: 'auto', // or 'light', 'dark'
+  handPose: 'auto', // or 'grip', 'palm': how the hand holds the item when things are inside
 };
 
 function load() {
@@ -68,8 +69,8 @@ const things = () => THINGS.filter((thing) => state.things.includes(thing.id)).m
 function show({ refit = true } = {}) {
   const beside = things();
   if (!state.things.includes(highlight)) highlight = '';
-  scene.update({ item: state.item, things: beside, unit: state.unit, placement: state.placement, labels: state.labels, refit, highlight });
-  const poses = arrange(state.item, beside, state.placement).things;
+  scene.update({ item: state.item, things: beside, unit: state.unit, placement: state.placement, handPose: state.handPose, labels: state.labels, refit, highlight });
+  const poses = arrange(state.item, beside, state.placement, state.handPose).things;
   $('compare').replaceChildren(...(state.words ? beside : []).map((thing, index) => {
     const line = document.createElement('li');
     line.append(...describeParts(state.item, thing, state.placement, poses[index].pose).map((part) => {
@@ -93,8 +94,12 @@ function show({ refit = true } = {}) {
   $('open-size').textContent = `Holds ${holds} ${VOLUME_UNITS[state.volumeUnit].label}`;
   $('open-things').textContent = beside.length ? `Compare (${beside.length})` : 'Compare';
   $('hand-row').hidden = !state.things.includes('hand');
+  $('pose-row').hidden = !state.things.includes('hand') || state.placement !== 'inside';
+  $('pose-note').textContent = state.item.shape === 'box'
+    ? 'A box always rides on the palm.'
+    : 'Auto grips a cylinder the hand can get around, and carries a wide or short one on the palm.';
   $('placement-note').textContent = state.placement === 'inside'
-    ? `The things stand inside the item, to show what fits. A hand wraps around a cylinder it can grip, and carries anything wider, shorter or boxy on its palm.`
+    ? `The things stand inside the item, to show what fits. The hand holds the item.`
     : 'The things stand in a row next to the item.';
   save();
 }
@@ -175,6 +180,7 @@ function drawControls() {
   pressed('[data-shape]', 'shape', state.item.shape);
   pressed('[data-unit]', 'unit', state.unit);
   pressed('[data-placement]', 'placement', state.placement);
+  pressed('[data-pose]', 'pose', state.handPose);
   pressed('[data-theme-choice]', 'themeChoice', state.theme);
   for (const chip of all('[data-thing]')) chip.setAttribute('aria-pressed', String(state.things.includes(chip.dataset.thing)));
   $('volume-unit').value = state.volumeUnit;
@@ -242,6 +248,7 @@ const choose = (selector, key, stateKey) => {
 };
 choose('[data-unit]', 'unit', 'unit');
 choose('[data-placement]', 'placement', 'placement');
+choose('[data-pose]', 'pose', 'handPose');
 for (const button of all('[data-theme-choice]')) {
   button.addEventListener('click', () => {
     state.theme = button.dataset.themeChoice;
