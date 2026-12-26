@@ -58,6 +58,9 @@ button { cursor: pointer; }
 .chip { flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); font-weight: 600; font-size: .9rem; scroll-snap-align: center; white-space: nowrap; }
 .panel .chip { min-height: var(--tap-min); font-size: 1rem; }
 .chip.edit { border-style: dashed; color: var(--accent); }
+.chip .dot { display: inline-block; width: 16px; height: 16px; border-radius: 50%; margin-right: 8px; vertical-align: -3px; border: 1px solid var(--line-strong); }
+.skin-row { display: grid; gap: 4px; margin-bottom: 10px; font-weight: 600; font-size: .9rem; }
+.skin-row .strip { margin: 0 -16px; padding: 2px 16px; }
 .chip.edit[aria-expanded="true"] { border-style: solid; border-color: var(--accent); }
 
 /* The list of sizes in its panel: a name to edit, its size, and what can be done with it. */

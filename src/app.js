@@ -1,4 +1,5 @@
 import { createScene } from './scene.js';
+import { SKINS, STYLES, THEMES, resolveTheme, skinOf } from './themes.js';
 import {
   HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, cleanPresets, describeParts, formatLength, formatSize,
   fromMeters, fromVolume, suggestName,
@@ -8,6 +9,7 @@ import {
 const $ = (id) => document.getElementById(id);
 const all = (selector) => document.querySelectorAll(selector);
 const STORE = 'size-me-up';
+const CSS_KEYS = Object.keys(THEMES.find((one) => one.css).css);
 
 const FIELDS = {
   box: [['length', 'Length'], ['width', 'Width'], ['height', 'Height']],
@@ -28,7 +30,9 @@ const initial = {
   placement: 'beside',
   labels: true,
   words: true,
-  theme: 'auto', // or 'light', 'dark'
+  theme: 'auto', // a theme's id from themes.js
+  style: 'real', // how the things are drawn: a style's id from themes.js
+  skins: {}, // thing id to skin id, for the ones the person changed
   handPose: 'auto', // or 'grip', 'palm': how the hand holds the item when things are inside
   presets: null, // the person's own list of common sizes; null means the built-in one
 };
@@ -54,11 +58,24 @@ const scene = createScene($('view'), $('labels'));
 let highlight = '';
 
 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
-const isNight = () => state.theme === 'dark' || (state.theme === 'auto' && prefersDark.matches);
+const theme = () => resolveTheme(state.theme, prefersDark.matches);
+const isNight = () => theme().night;
 function applyTheme() {
-  document.documentElement.dataset.theme = isNight() ? 'dark' : 'light';
-  for (const meta of all('meta[name="theme-color"]')) meta.content = isNight() ? '#0e1117' : '#f6f4ef';
-  scene.setNight(isNight());
+  const now = theme();
+  const root = document.documentElement;
+  root.dataset.theme = now.night ? 'dark' : 'light';
+  // A named theme lays its own colors over the light or dark base; Light, Dark and Auto use the base as it is.
+  for (const key of CSS_KEYS) {
+    if (now.css) root.style.setProperty(`--${key}`, now.css[key]);
+    else root.style.removeProperty(`--${key}`);
+  }
+  const bg = now.css?.bg ?? (now.night ? '#0e1117' : '#f6f4ef');
+  for (const meta of all('meta[name="theme-color"]')) meta.content = bg;
+  try {
+    // For the first paint next time, before this script runs.
+    localStorage.setItem(`${STORE}-paint`, JSON.stringify({ night: now.night, css: now.css }));
+  } catch { /* storage is off */ }
+  scene.setTheme(now);
 }
 prefersDark.addEventListener('change', () => {
   applyTheme();
@@ -71,7 +88,8 @@ const things = () => THINGS.filter((thing) => state.things.includes(thing.id)).m
 function show({ refit = true } = {}) {
   const beside = things();
   if (!state.things.includes(highlight)) highlight = '';
-  scene.update({ item: state.item, things: beside, unit: state.unit, placement: state.placement, handPose: state.handPose, labels: state.labels, refit, highlight });
+  scene.update({ item: state.item, things: beside, unit: state.unit, placement: state.placement, handPose: state.handPose, labels: state.labels, refit, highlight,
+    skins: state.skins, style: state.style });
   const poses = arrange(state.item, beside, state.placement, state.handPose).things;
   $('compare').replaceChildren(...(state.words ? beside : []).map((thing, index) => {
     const line = document.createElement('li');
@@ -184,7 +202,11 @@ function drawControls() {
   pressed('[data-unit]', 'unit', state.unit);
   pressed('[data-placement]', 'placement', state.placement);
   pressed('[data-pose]', 'pose', state.handPose);
-  pressed('[data-theme-choice]', 'themeChoice', state.theme);
+  pressed('[data-theme-choice]', 'themeChoice', THEMES.some((one) => one.id === state.theme) ? state.theme : 'auto');
+  pressed('[data-style]', 'style', state.style);
+  for (const button of all('[data-skin]')) {
+    button.setAttribute('aria-pressed', String(skinOf(button.dataset.skinOf, state.skins).id === button.dataset.skin));
+  }
   for (const chip of all('[data-thing]')) chip.setAttribute('aria-pressed', String(state.things.includes(chip.dataset.thing)));
   $('volume-unit').value = state.volumeUnit;
   $('keep').checked = state.holds !== null;
@@ -341,14 +363,62 @@ const choose = (selector, key, stateKey) => {
 choose('[data-unit]', 'unit', 'unit');
 choose('[data-placement]', 'placement', 'placement');
 choose('[data-pose]', 'pose', 'handPose');
-for (const button of all('[data-theme-choice]')) {
+// --- Looks: the theme, how the things are drawn, and each thing's skin ---
+
+const hex = (number) => `#${number.toString(16).padStart(6, '0')}`;
+
+$('themes').append(...THEMES.map((one) => {
+  const button = chip(one.name, { themeChoice: one.id });
+  const dot = document.createElement('i');
+  dot.className = 'dot';
+  dot.style.background = `linear-gradient(135deg, ${one.swatch[0]} 50%, ${one.swatch[1]} 50%)`;
+  button.prepend(dot);
   button.addEventListener('click', () => {
-    state.theme = button.dataset.themeChoice;
+    state.theme = one.id;
     applyTheme();
     drawControls();
     show({ refit: false });
   });
-}
+  return button;
+}));
+
+$('styles').append(...STYLES.map((one) => {
+  const button = Object.assign(document.createElement('button'), { type: 'button', textContent: one.name });
+  button.dataset.style = one.id;
+  button.addEventListener('click', () => {
+    state.style = one.id;
+    drawControls();
+    show({ refit: false });
+  });
+  return button;
+}));
+
+$('skins').append(...THINGS.map((thing) => {
+  const row = document.createElement('div');
+  row.className = 'skin-row';
+  const name = Object.assign(document.createElement('span'), { textContent: thing.name });
+  const strip = document.createElement('div');
+  strip.className = 'strip';
+  strip.setAttribute('role', 'group');
+  strip.setAttribute('aria-label', `${thing.name} skin`);
+  strip.append(...SKINS[thing.id].map((skin) => {
+    const button = chip(skin.name, { skin: skin.id, skinOf: thing.id });
+    const dot = document.createElement('i');
+    dot.className = 'dot';
+    dot.style.background = skin.pattern ? 'repeating-linear-gradient(45deg, #fff 0 3px, #8fb4e8 3px 6px)' : hex(skin.body[0]);
+    button.prepend(dot);
+    button.addEventListener('click', () => {
+      state.skins = { ...state.skins, [thing.id]: skin.id };
+      // Choosing a skin is a wish to see it: put the thing on the screen if it wasn't.
+      if (!state.things.includes(thing.id)) state.things = [...state.things, thing.id];
+      drawControls();
+      show({ refit: true });
+    });
+    return button;
+  }));
+  row.append(name, strip);
+  return row;
+}));
 
 const toggle = (id, stateKey) => $(id).addEventListener('change', () => {
   state[stateKey] = $(id).checked;
