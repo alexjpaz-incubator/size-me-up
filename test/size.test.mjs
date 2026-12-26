@@ -302,3 +302,25 @@ test('an item keeps its look through resizing, and a burrito lies down', async (
   const hand = sizedThing(THINGS.find((thing) => thing.id === 'hand'));
   assert.equal(arrange(burrito, [hand], 'inside', 'grip').things[0].pose, 'palm');
 });
+
+test('comparisons and scenes name real things and can be told apart', async () => {
+  const { COMPARISONS, SCENES, arrange, comparisonAt, sceneParts, sizedThing, THINGS } = await import('../src/size.js');
+  const ids = THINGS.map((thing) => thing.id);
+  COMPARISONS.forEach((one, index) => {
+    assert.ok(one.things.every((id) => ids.includes(id)), one.id);
+    assert.equal(comparisonAt({ ...one, things: [...one.things].reverse() }), index);
+  });
+  assert.equal(comparisonAt({ things: ['phone'], placement: 'beside' }), -1);
+  for (const scene of SCENES) {
+    const { item, comparison } = sceneParts(scene);
+    assert.ok(item.height > 0 && comparison, scene.id);
+  }
+  // A business card in a hand is pinched; a soda can is gripped; the container sits on the plate.
+  const pose = (id) => {
+    const { item, comparison } = sceneParts(SCENES.find((scene) => scene.id === id));
+    const things = comparison.things.map((thing) => sizedThing(THINGS.find((one) => one.id === thing)));
+    return arrange(item, things, comparison.placement, comparison.handPose).things[0].pose;
+  };
+  assert.match(pose('card-in-hand'), /^pinch/);
+  assert.equal(pose('can-in-hand'), 'grip');
+});

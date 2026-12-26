@@ -343,7 +343,11 @@ export function describeParts(item, thing, placement, pose) {
   if (placement !== 'inside') return compareParts(item, thing);
   // Nothing fits inside a sheet: held up, it is still compared by its length and width.
   if (isFlat(item)) return [...(pose?.startsWith('pinch') ? [{ text: 'Pinched. ' }] : []), ...compareParts(item, thing)];
-  if (thing.id !== 'hand') return fitParts(item, thing);
+  if (thing.id !== 'hand') {
+    const fit = fitParts(item, thing);
+    // A plate or a sheet too big to go inside lies under the item, so the words say that.
+    return thing.flat && fit.length > 3 ? [{ text: 'Set on it. ' }, ...compareParts(item, thing)] : fit;
+  }
   // "In a hand. …" would name the hand twice; the sentence's own "a hand" is the one to tap.
   return [{ text: pose === 'grip' ? 'Held. ' : 'On the palm. ' }, ...compareParts(item, thing)];
 }
@@ -400,4 +404,37 @@ export function coverCrop(pictureAspect, sheetAspect) {
   const across = Math.min(1, sheetAspect / pictureAspect);
   const up = Math.min(1, pictureAspect / sheetAspect);
   return { repeat: [across, up], offset: [(1 - across) / 2, (1 - up) / 2] };
+}
+
+// --- Comparisons and scenes: ready-made ways to look at a size ---
+
+// What stands with the item and how, one tap each. A sheet "gripped" is pinched; a wide or long thing
+// rides on the palm (see arrange).
+export const COMPARISONS = [
+  { id: 'can-hand', name: 'Beside a can and a hand', things: ['can', 'hand'], placement: 'beside' },
+  { id: 'grip', name: 'Held in a hand', things: ['hand'], placement: 'inside', handPose: 'grip' },
+  { id: 'palm', name: 'Resting on a palm', things: ['hand'], placement: 'inside', handPose: 'palm' },
+  { id: 'plate', name: 'On a dinner plate', things: ['plate'], placement: 'inside' },
+  { id: 'paper', name: 'On letter paper', things: ['paper'], placement: 'inside' },
+  { id: 'card-phone', name: 'Beside a card and a phone', things: ['card', 'phone'], placement: 'beside' },
+  { id: 'alone', name: 'By itself', things: [], placement: 'beside' },
+];
+// Which comparison a state shows, or -1 when it is one of the person's own making.
+export const comparisonAt = ({ things, placement, handPose = 'auto' }) => COMPARISONS.findIndex((one) =>
+  one.placement === placement && (one.handPose ?? 'auto') === handPose
+  && one.things.length === things.length && one.things.every((id) => things.includes(id)));
+
+// A whole picture at once: a size (a built-in one by id, or its own item) and a comparison.
+export const SCENES = [
+  { id: 'card-in-hand', name: 'Hand holding a business card', preset: 'business-card', compare: 'grip' },
+  { id: 'can-in-hand', name: 'Hand gripping a soda can', item: { shape: 'cylinder', diameter: 0.066, height: 0.122 }, compare: 'grip' },
+  { id: 'meal-on-plate', name: 'Meal prep container on a plate', preset: 'meal-22', compare: 'plate' },
+  { id: 'deli-by-can', name: 'Deli cup beside a can and a hand', preset: 'deli-16', compare: 'can-hand' },
+  { id: 'burrito-in-hand', name: 'Burrito in a hand', preset: 'burrito', compare: 'grip' },
+  { id: 'sticker-on-paper', name: 'Sticker on letter paper', preset: 'sticker-2', compare: 'paper' },
+];
+// A scene spelled out: its item, the preset it came from ('' for none) and its comparison.
+export function sceneParts(scene) {
+  const preset = PRESETS.find((one) => one.id === scene.preset);
+  return { item: { ...(preset?.item ?? scene.item) }, preset: preset?.id ?? '', comparison: COMPARISONS.find((one) => one.id === scene.compare) };
 }

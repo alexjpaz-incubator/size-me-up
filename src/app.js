@@ -1,5 +1,6 @@
 import { createScene } from './scene.js';
 import { EFFECTS, HAND_MODELS, SKINS, effectOf, STYLES, THEMES, handModelOf, resolveTheme, skinOf } from './themes.js';
+import { COMPARISONS, SCENES, comparisonAt, sceneParts } from './size.js';
 import {
   HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, cleanPresets, describeParts, formatLength, formatSize,
   LOOKS, fromMeters, fromVolume, isFlat, lookOf, suggestName,
@@ -598,6 +599,39 @@ $('hand').addEventListener('input', () => {
   if (!fine) return;
   state.hand = meters;
   show();
+});
+
+// --- Comparisons and scenes: one button steps through each, and says which one is showing ---
+
+let saying = 0;
+function say(text) {
+  $('say').textContent = text;
+  $('say').hidden = false;
+  clearTimeout(saying);
+  saying = setTimeout(() => { $('say').hidden = true; }, 2500);
+}
+function useComparison(one, title = one.name) {
+  state.things = [...one.things];
+  state.placement = one.placement;
+  state.handPose = one.handPose ?? 'auto';
+  state.thingsBefore = null;
+  drawSizes();
+  drawControls();
+  show();
+  say(title);
+}
+$('next-compare').addEventListener('click', () => {
+  useComparison(COMPARISONS[(comparisonAt(state) + 1) % COMPARISONS.length]);
+});
+let sceneAt = -1; // the scene last shown by the button, so the next tap goes on from it
+$('next-scene').addEventListener('click', () => {
+  sceneAt = (sceneAt + 1) % SCENES.length;
+  const { item, preset, comparison } = sceneParts(SCENES[sceneAt]);
+  if (item.shape !== state.item.shape) state.other = state.item;
+  state.item = item;
+  state.preset = presets().some((one) => one.id === preset) ? preset : '';
+  state.holds = null;
+  useComparison(comparison, SCENES[sceneAt].name);
 });
 
 // --- Panels: one at a time, opened from the dock, closed by Done, Escape or a touch on the picture ---
