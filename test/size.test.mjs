@@ -351,3 +351,15 @@ test('large things: gallons are read, and a bin holds about what its name says',
   // A saved copy of the list keeps the gallons.
   assert.equal(cleanPresets(PRESETS).find((one) => one.id === 'bin-22').unit, 'gal');
 });
+
+test('a size named by what it holds says so, and its outside is never smaller than that', async () => {
+  const { PRESETS, VOLUME_UNITS, cleanPresets, volume } = await import('../src/size.js');
+  for (const preset of PRESETS) {
+    const told = /^(\d+) (oz|gallon)/.exec(preset.name);
+    if (!told) continue;
+    assert.equal(preset.holds[0], Number(told[1]), preset.id);
+    assert.equal(preset.holds[1], told[2] === 'oz' ? 'floz' : 'gal', preset.id);
+    assert.ok(volume(preset.item) >= preset.holds[0] * VOLUME_UNITS[preset.holds[1]].cubicMeters * 0.99, preset.id);
+  }
+  assert.deepEqual(cleanPresets(PRESETS).find((one) => one.id === 'meal-22').holds, [22, 'floz']);
+});

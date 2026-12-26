@@ -71,21 +71,23 @@ const sheet = (l, w) => ({ shape: 'box', length: l * 0.0254, width: w * 0.0254, 
 const bare = (l, w, h) => ({ shape: 'box', length: l * 0.0254, width: w * 0.0254, height: h * 0.0254 });
 const round = (d, h, look) => ({ shape: 'cylinder', diameter: d * 0.0254, height: h * 0.0254, ...(look ? { look } : {}) });
 
-// Outside sizes of common containers. They vary by maker, so these are starting points.
+// Outside sizes of common containers. They vary by maker, so these are starting points. `holds` is what
+// the maker says it holds: less than a plain box or cylinder of the outside size, since a real one
+// tapers, has walls and a rim, and is not filled to the brim.
 export const PRESETS = [
-  { id: 'meal-22', name: '22 oz meal prep container', item: inches(7.25, 4.75, 1.75) },
-  { id: 'meal-28', name: '28 oz meal prep container', item: inches(8.75, 6, 1.5) },
-  { id: 'meal-38', name: '38 oz meal prep container', item: inches(8.75, 6, 2.25) },
-  { id: 'deli-8', name: '8 oz deli cup', item: round(4.5, 1.75, 'deli') },
-  { id: 'deli-16', name: '16 oz deli cup', item: round(4.5, 3, 'deli') },
-  { id: 'deli-32', name: '32 oz deli cup', item: round(4.5, 5.5, 'deli') },
-  { id: 'jar-pint', name: 'Pint jar', item: round(3.25, 5.25) },
-  { id: 'jar-quart', name: 'Quart jar', item: round(3.75, 7) },
+  { id: 'meal-22', name: '22 oz meal prep container', item: inches(7.25, 4.75, 1.75), holds: [22, 'floz'] },
+  { id: 'meal-28', name: '28 oz meal prep container', item: inches(8.75, 6, 1.5), holds: [28, 'floz'] },
+  { id: 'meal-38', name: '38 oz meal prep container', item: inches(8.75, 6, 2.25), holds: [38, 'floz'] },
+  { id: 'deli-8', name: '8 oz deli cup', item: round(4.5, 1.75, 'deli'), holds: [8, 'floz'] },
+  { id: 'deli-16', name: '16 oz deli cup', item: round(4.5, 3, 'deli'), holds: [16, 'floz'] },
+  { id: 'deli-32', name: '32 oz deli cup', item: round(4.5, 5.5, 'deli'), holds: [32, 'floz'] },
+  { id: 'jar-pint', name: 'Pint jar', item: round(3.25, 5.25), holds: [16, 'floz'] },
+  { id: 'jar-quart', name: 'Quart jar', item: round(3.75, 7), holds: [32, 'floz'] },
   { id: 'burrito', name: 'Burrito', item: round(2.75, 6.5, 'burrito') },
   // Large things hold gallons and come with a carry-on bag: a soda can beside a bin tells little.
-  { id: 'bucket-5', name: '5 gallon bucket', item: round(10.9, 13.4), with: ['bag'], unit: 'gal' },
-  { id: 'bin-22', name: '22 gallon bin', item: bare(26, 15.5, 12.6), with: ['bag'], unit: 'gal' },
-  { id: 'tote-27', name: '27 gallon tote', item: bare(28, 17, 13.1), with: ['bag'], unit: 'gal' },
+  { id: 'bucket-5', name: '5 gallon bucket', item: round(10.9, 13.4), holds: [5, 'gal'], with: ['bag'], unit: 'gal' },
+  { id: 'bin-22', name: '22 gallon bin', item: bare(26, 15.5, 12.6), holds: [22, 'gal'], with: ['bag'], unit: 'gal' },
+  { id: 'tote-27', name: '27 gallon tote', item: bare(28, 17, 13.1), holds: [27, 'gal'], with: ['bag'], unit: 'gal' },
   // Paper things lie flat. `with` names the things to show beside one when it is picked: a bank card,
   // since nearly everyone knows its size.
   { id: 'sticker-2', name: 'Sticker, 2 × 2 in', item: sheet(2, 2), with: ['card'] },
@@ -408,6 +410,7 @@ export function cleanPresets(saved) {
       item: Object.fromEntries([['shape', item.shape], ...keys.map((key) => [key, item[key]]), ...(lookOf(item) !== 'plain' ? [['look', item.look]] : [])]),
       ...(beside.length ? { with: beside } : {}),
       ...(preset.unit in VOLUME_UNITS ? { unit: preset.unit } : {}),
+      ...(Array.isArray(preset.holds) && preset.holds[0] > 0 && preset.holds[1] in VOLUME_UNITS ? { holds: [preset.holds[0], preset.holds[1]] } : {}),
     }];
   });
 }
