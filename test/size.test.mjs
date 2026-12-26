@@ -389,3 +389,25 @@ test('an amount gives a deli cup or a takeout box the proportions they are sold 
   const jar = shapeFor({ shape: 'cylinder', diameter: 0.08, height: 0.16 }, 20 * oz);
   near(jar.height / jar.diameter, 2, 1e-9);
 });
+
+test('a bottle and a cup keep their outline at any amount', async () => {
+  const { LOOKS, PRESETS, VOLUME_UNITS, capacity, shapeFor, suggestName } = await import('../src/size.js');
+  const oz = VOLUME_UNITS.floz.cubicMeters;
+  assert.ok(['bottle', 'cup'].every((id) => LOOKS.cylinder.some((look) => look.id === id)));
+  for (const [look, ratio] of [['bottle', 8.1 / 2.6], ['cup', 4.75 / 3.5]]) {
+    // From any shape at all, even a flat disc.
+    for (const amount of [4, 16, 64]) {
+      const made = shapeFor({ shape: 'cylinder', diameter: 0.2, height: 0.02, look }, amount * oz);
+      assert.ok(Math.abs(made.height / made.diameter - ratio) < 1e-9, `${look} ${amount}`);
+      assert.ok(Math.abs(capacity(made) / oz - amount) < 1e-9);
+      assert.equal(made.look, look);
+    }
+  }
+  // The listed ones hold about what they say.
+  for (const id of ['bottle-500', 'bottle-2l', 'cup-12', 'cup-16']) {
+    const preset = PRESETS.find((one) => one.id === id);
+    const told = preset.holds[0] * VOLUME_UNITS[preset.holds[1]].cubicMeters;
+    assert.ok(Math.abs(capacity(preset.item) / told - 1) < 0.12, `${id} ${capacity(preset.item) / told}`);
+  }
+  assert.match(suggestName(PRESETS.find((one) => one.id === 'cup-16').item), /^Cup, /);
+});

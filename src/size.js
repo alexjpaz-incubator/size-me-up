@@ -42,7 +42,7 @@ export function footprint(item) {
 // How the item is drawn, by shape. It keeps its outside size whatever it looks like. The first is plain.
 export const LOOKS = {
   box: [{ id: 'plain', name: 'Plain box' }, { id: 'takeout', name: 'Takeout box' }],
-  cylinder: [{ id: 'plain', name: 'Plain cylinder' }, { id: 'deli', name: 'Deli cup' }, { id: 'burrito', name: 'Burrito' }],
+  cylinder: [{ id: 'plain', name: 'Plain cylinder' }, { id: 'deli', name: 'Deli cup' }, { id: 'bottle', name: 'Bottle' }, { id: 'cup', name: 'Cup' }, { id: 'burrito', name: 'Burrito' }],
 };
 // An item's look, or plain when it names none or one its shape does not have.
 export const lookOf = (item) => (LOOKS[item.shape]?.some((look) => look.id === item.look) ? item.look : 'plain');
@@ -83,6 +83,10 @@ export const PRESETS = [
   { id: 'deli-32', name: '32 oz deli cup', item: round(4.5, 5.5, 'deli'), holds: [32, 'floz'] },
   { id: 'jar-pint', name: 'Pint jar', item: round(3.25, 5.25), holds: [16, 'floz'] },
   { id: 'jar-quart', name: 'Quart jar', item: round(3.75, 7), holds: [32, 'floz'] },
+  { id: 'bottle-500', name: 'Water bottle, 16.9 oz', item: round(2.6, 8.1, 'bottle'), holds: [16.9, 'floz'] },
+  { id: 'bottle-2l', name: '2 liter bottle', item: round(4.3, 12.3, 'bottle'), holds: [2, 'l'], unit: 'l' },
+  { id: 'cup-12', name: '12 oz cup', item: round(3.2, 4.3, 'cup'), holds: [12, 'floz'] },
+  { id: 'cup-16', name: '16 oz cup', item: round(3.5, 4.75, 'cup'), holds: [16, 'floz'] },
   { id: 'burrito', name: 'Burrito', item: round(2.75, 6.5, 'burrito') },
   // Large things hold gallons and come with a carry-on bag: a soda can beside a bin tells little.
   { id: 'bucket-5', name: '5 gallon bucket', item: round(10.9, 13.4), holds: [5, 'gal'], with: ['bag'], unit: 'gal' },
@@ -234,7 +238,9 @@ export function fromVolume(cubicMeters, unit) {
 // The same shape and proportions, grown or shrunk until it holds this much.
 // A takeout box or a deli cup holds less than a plain shape of its outside size: it tapers, has walls and
 // a rim. These shares come from the common sizes above (a 16 oz deli cup, a 22 oz meal prep container).
-const FILL = { deli: 0.6, takeout: 0.62 };
+const FILL = { deli: 0.6, takeout: 0.62, bottle: 0.72, cup: 0.63 };
+// The looks that come in set proportions, so an amount gives the shape and not only its scale.
+export const formed = (look) => look in FILL;
 export const fillOf = (item) => FILL[lookOf(item)] ?? 1;
 // What the item holds, as opposed to volume(), the space its outside takes.
 export const capacity = (item) => volume(item) * fillOf(item);
@@ -263,6 +269,9 @@ export function shapeFor(item, cubicMeters) {
     const big = outside >= large.length * large.width * 1.45 * inch;
     return big ? stand(large, large.length * large.width, 1.45 * inch, 3 * inch) : stand(small, small.length * small.width, 1 * inch, 2.4 * inch);
   }
+  // A bottle and a cup each keep one outline at every size: a half liter water bottle's, a party cup's.
+  if (look === 'bottle') return scaleToVolume({ shape: 'cylinder', diameter: 2.6 * inch, height: 8.1 * inch, look }, outside);
+  if (look === 'cup') return scaleToVolume({ shape: 'cylinder', diameter: 3.5 * inch, height: 4.75 * inch, look }, outside);
   return scaleToVolume(item, cubicMeters);
 }
 
@@ -422,7 +431,7 @@ export function sliderRange(unit, meters) {
 // A name to offer for a size being saved: "Cylinder, 22 fl oz".
 export function suggestName(item, volumeUnit = 'floz') {
   if (isFlat(item)) return `Sheet, ${formatLength(item.length, 'in').replace(' in', '')} × ${formatLength(item.width, 'in')}`;
-  const shape = { takeout: 'Takeout box', deli: 'Deli cup', burrito: 'Burrito' }[lookOf(item)] ?? (item.shape === 'cylinder' ? 'Cylinder' : 'Box');
+  const shape = { takeout: 'Takeout box', deli: 'Deli cup', burrito: 'Burrito', bottle: 'Bottle', cup: 'Cup' }[lookOf(item)] ?? (item.shape === 'cylinder' ? 'Cylinder' : 'Box');
   return `${shape}, ${fromVolume(capacity(item), volumeUnit)} ${VOLUME_UNITS[volumeUnit].label}`;
 }
 

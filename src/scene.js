@@ -232,6 +232,19 @@ function itemGeometry(item, look, w, d, h) {
     const lip = new THREE.CylinderGeometry(w / 2, w / 2, rim, 64).translate(0, h / 2 - rim / 2, 0);
     return mergeGeometries([cup, lip]);
   }
+  if (look === 'bottle') {
+    // A bottle, turned on a lathe: straight sides, a shoulder, a neck and a cap. Centered like the rest.
+    const r = w / 2;
+    const profile = [[0, 0], [r * 0.9, 0], [r, h * 0.03], [r, h * 0.62], [r * 0.93, h * 0.7], [r * 0.62, h * 0.8], [r * 0.4, h * 0.86], [r * 0.38, h * 0.92], [r * 0.46, h * 0.925], [r * 0.46, h * 0.99], [r * 0.42, h], [0, h]];
+    return new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y - h / 2)), 64);
+  }
+  if (look === 'cup') {
+    // A drinking cup: wide at the mouth, narrow at the foot, a rolled rim.
+    const rim = Math.min(h * 0.05, 0.005);
+    const body = new THREE.CylinderGeometry(w / 2 * 0.97, w / 2 * 0.68, h - rim, 64).translate(0, -rim / 2, 0);
+    const lip = new THREE.CylinderGeometry(w / 2, w / 2 * 0.985, rim, 64).translate(0, h / 2 - rim / 2, 0);
+    return mergeGeometries([body, lip]);
+  }
   if (look === 'takeout' && !isFlat(item)) {
     // A takeout box: round corners, sides leaning in toward the foot, and a lid's rim on top.
     const rim = Math.min(h * 0.14, 0.008);
