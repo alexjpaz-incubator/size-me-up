@@ -42,7 +42,7 @@ export function footprint(item) {
 // How the item is drawn, by shape. It keeps its outside size whatever it looks like. The first is plain.
 export const LOOKS = {
   box: [{ id: 'plain', name: 'Plain box' }, { id: 'takeout', name: 'Takeout box' }],
-  cylinder: [{ id: 'plain', name: 'Plain cylinder' }, { id: 'deli', name: 'Deli cup' }, { id: 'bottle', name: 'Bottle' }, { id: 'cup', name: 'Cup' }, { id: 'burrito', name: 'Burrito' }],
+  cylinder: [{ id: 'plain', name: 'Plain cylinder' }, { id: 'deli', name: 'Deli cup' }, { id: 'bottle', name: 'Bottle' }, { id: 'flask', name: 'Insulated bottle' }, { id: 'tumbler', name: 'Tumbler' }, { id: 'cup', name: 'Cup' }, { id: 'burrito', name: 'Burrito' }],
 };
 // An item's look, or plain when it names none or one its shape does not have.
 export const lookOf = (item) => (LOOKS[item.shape]?.some((look) => look.id === item.look) ? item.look : 'plain');
@@ -85,6 +85,9 @@ export const PRESETS = [
   { id: 'jar-quart', name: 'Quart jar', item: round(3.75, 7), holds: [32, 'floz'] },
   { id: 'bottle-500', name: 'Water bottle, 16.9 oz', item: round(2.6, 8.1, 'bottle'), holds: [16.9, 'floz'] },
   { id: 'bottle-2l', name: '2 liter bottle', item: round(4.3, 12.3, 'bottle'), holds: [2, 'l'], unit: 'l' },
+  { id: 'flask-24', name: '24 oz insulated bottle', item: round(3.2, 10.7, 'flask'), holds: [24, 'floz'] },
+  { id: 'tumbler-30', name: '30 oz tumbler', item: round(3.7, 10.9, 'tumbler'), holds: [30, 'floz'] },
+  { id: 'tumbler-40', name: '40 oz tumbler', item: round(3.9, 12.3, 'tumbler'), holds: [40, 'floz'] },
   { id: 'cup-12', name: '12 oz cup', item: round(3.2, 4.3, 'cup'), holds: [12, 'floz'] },
   { id: 'cup-16', name: '16 oz cup', item: round(3.5, 4.75, 'cup'), holds: [16, 'floz'] },
   { id: 'burrito', name: 'Burrito', item: round(2.75, 6.5, 'burrito') },
@@ -238,7 +241,7 @@ export function fromVolume(cubicMeters, unit) {
 // The same shape and proportions, grown or shrunk until it holds this much.
 // A takeout box or a deli cup holds less than a plain shape of its outside size: it tapers, has walls and
 // a rim. These shares come from the common sizes above (a 16 oz deli cup, a 22 oz meal prep container).
-const FILL = { deli: 0.6, takeout: 0.62, bottle: 0.72, cup: 0.63 };
+const FILL = { deli: 0.6, takeout: 0.62, bottle: 0.72, cup: 0.63, tumbler: 0.5, flask: 0.5 };
 // The looks that come in set proportions, so an amount gives the shape and not only its scale.
 export const formed = (look) => look in FILL;
 export const fillOf = (item) => FILL[lookOf(item)] ?? 1;
@@ -271,6 +274,10 @@ export function shapeFor(item, cubicMeters) {
   }
   // A bottle and a cup each keep one outline at every size: a half liter water bottle's, a party cup's.
   if (look === 'bottle') return scaleToVolume({ shape: 'cylinder', diameter: 2.6 * inch, height: 8.1 * inch, look }, outside);
+  // Insulated ones have double walls and a wide lid, so they hold half their outside. A bottle of that
+  // kind is straight and slim; a tumbler is wider up top and narrows to a foot that fits a cup holder.
+  if (look === 'flask') return scaleToVolume({ shape: 'cylinder', diameter: 3.2 * inch, height: 10.7 * inch, look }, outside);
+  if (look === 'tumbler') return scaleToVolume({ shape: 'cylinder', diameter: 3.7 * inch, height: 10.9 * inch, look }, outside);
   if (look === 'cup') return scaleToVolume({ shape: 'cylinder', diameter: 3.5 * inch, height: 4.75 * inch, look }, outside);
   return scaleToVolume(item, cubicMeters);
 }
@@ -431,7 +438,7 @@ export function sliderRange(unit, meters) {
 // A name to offer for a size being saved: "Cylinder, 22 fl oz".
 export function suggestName(item, volumeUnit = 'floz') {
   if (isFlat(item)) return `Sheet, ${formatLength(item.length, 'in').replace(' in', '')} × ${formatLength(item.width, 'in')}`;
-  const shape = { takeout: 'Takeout box', deli: 'Deli cup', burrito: 'Burrito', bottle: 'Bottle', cup: 'Cup' }[lookOf(item)] ?? (item.shape === 'cylinder' ? 'Cylinder' : 'Box');
+  const shape = { takeout: 'Takeout box', deli: 'Deli cup', burrito: 'Burrito', bottle: 'Bottle', cup: 'Cup', tumbler: 'Tumbler', flask: 'Insulated bottle' }[lookOf(item)] ?? (item.shape === 'cylinder' ? 'Cylinder' : 'Box');
   return `${shape}, ${fromVolume(capacity(item), volumeUnit)} ${VOLUME_UNITS[volumeUnit].label}`;
 }
 

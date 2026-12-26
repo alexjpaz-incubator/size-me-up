@@ -238,6 +238,20 @@ function itemGeometry(item, look, w, d, h) {
     const profile = [[0, 0], [r * 0.9, 0], [r, h * 0.03], [r, h * 0.62], [r * 0.93, h * 0.7], [r * 0.62, h * 0.8], [r * 0.4, h * 0.86], [r * 0.38, h * 0.92], [r * 0.46, h * 0.925], [r * 0.46, h * 0.99], [r * 0.42, h], [0, h]];
     return new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y - h / 2)), 64);
   }
+  if (look === 'flask' || look === 'tumbler') {
+    // Insulated, turned on a lathe: a band where the lid screws on, a domed lid, and a spout standing up at
+    // one side of it. A bottle's sides run straight to a rounded foot; a tumbler's lean in below the middle
+    // to a foot narrow enough for a cup holder. Neither has a soda bottle's shoulder and neck.
+    const r = w / 2;
+    const foot = look === 'tumbler' ? 0.74 : 1;
+    const body = look === 'tumbler'
+      ? [[0, 0], [r * foot * 0.9, 0], [r * foot, h * 0.025], [r * 0.8, h * 0.3], [r * 0.93, h * 0.5], [r, h * 0.62], [r, h * 0.78]]
+      : [[0, 0], [r * 0.86, 0], [r * 0.97, h * 0.012], [r, h * 0.035], [r, h * 0.78]];
+    const lid = [[r * 0.95, h * 0.785], [r * 0.95, h * 0.8], [r, h * 0.805], [r, h * 0.87], [r * 0.93, h * 0.91], [r * 0.7, h * 0.94], [0, h * 0.95]];
+    const turned = new THREE.LatheGeometry([...body, ...lid].map(([x, y]) => new THREE.Vector2(x, y - h / 2)), 64);
+    const spout = new THREE.CylinderGeometry(r * 0.3, r * 0.42, h * 0.1, 32).translate(r * 0.42, h / 2 - h * 0.05, 0);
+    return mergeGeometries([turned, spout]);
+  }
   if (look === 'cup') {
     // A drinking cup: wide at the mouth, narrow at the foot, a rolled rim.
     const rim = Math.min(h * 0.05, 0.005);
