@@ -1,0 +1,52 @@
+# Puts a branch at its own address, to try on a phone before it is merged. The live app stays as it is:
+# this uploads a version of the Worker and never deploys it. The same sign-in is in front.
+# Runs only for branches of this repo, so a fork's pull request never gets the Cloudflare token.
+name: preview
+
+on:
+  push:
+    branches: ['preview/**', 'claude/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test # builds too
+      - name: Upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          # preview/ar-view -> ar-view: the first part of the address
+          alias=$(printf '%s' "${BRANCH#*/}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9' '-' | cut -c1-40 | sed 's/^-*//; s/-*$//')
+          npx wrangler versions upload --preview-alias "$alias" --message "Preview of $BRANCH" | tee upload.txt
+          url=$(grep -o "https://$alias-[a-z0-9.-]*workers\.dev" upload.txt | head -1)
+          [ -n "$url" ] || { echo "::error::No preview address in wrangler's answer"; exit 1; }
+          echo "url=$url" >> "$GITHUB_ENV"
+      - name: Check that it asks for sign-in
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            answer=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$url" || true)
+            case "$answer" in
+              401*|403*|30[237]*.cloudflareaccess.com/*)
+                echo "Preview: $url (asks for sign-in)" | tee -a "$GITHUB_STEP_SUMMARY"
+                exit 0 ;;
+              2*) break ;; # a page that opens is never given a second chance
+            esac
+            sleep 10
+          done
+          echo "::error::$url answered '$answer', not a sign-in"
+          exit 1
