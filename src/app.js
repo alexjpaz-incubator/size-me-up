@@ -4,7 +4,7 @@ import { COMPARISONS, SCENES, comparisonAt, sceneParts } from './size.js';
 import {
   HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, cleanPresets, describeParts, formatLength, formatSize,
   LOOKS, fromMeters, fromVolume, isFlat, lookOf, suggestName,
-  keepVolume, parseLength, parseVolume, scaleToVolume, sizedThing, sliderRange, toMeters, volume,
+  capacity, fillOf, keepVolume, parseLength, parseVolume, scaleToVolume, shapeFor, sizedThing, sliderRange, toMeters, volume,
 } from './size.js';
 
 const $ = (id) => document.getElementById(id);
@@ -148,7 +148,7 @@ function show({ refit = true } = {}) {
   // or cylinder would hold more, so the note says which number is which.
   const named = state.holds === null ? presets().find((preset) => preset.id === state.preset)?.holds : null;
   const outside = fromVolume(volume(state.item), state.volumeUnit);
-  const holds = named ? fromVolume(named[0] * VOLUME_UNITS[named[1]].cubicMeters, state.volumeUnit) : fromVolume(state.holds ?? volume(state.item), state.volumeUnit);
+  const holds = named ? fromVolume(named[0] * VOLUME_UNITS[named[1]].cubicMeters, state.volumeUnit) : fromVolume(state.holds ?? capacity(state.item), state.volumeUnit);
   $('holds-note').hidden = !named || holds === outside;
   $('holds-note').textContent = `The picture shows the outside of the container. It holds ${holds} ${VOLUME_UNITS[state.volumeUnit].label}; a plain shape that size, filled to the brim, would hold ${outside}.`;
   if (document.activeElement !== $('holds')) $('holds').value = holds;
@@ -184,7 +184,7 @@ function setSize(key, meters) {
   state.item[key] = meters;
   state.preset = '';
   if (state.holds !== null) {
-    const kept = keepVolume(state.item, key, state.holds);
+    const kept = keepVolume(state.item, key, state.holds / fillOf(state.item));
     // Keep it something that can be drawn and typed back in.
     if (Object.values(kept).every((value) => typeof value !== 'number' || (value >= 0.002 && value <= 3))) state.item = kept;
   }
@@ -452,9 +452,12 @@ $('shape-menu').addEventListener('change', () => {
     [state.item, state.other] = [state.other, state.item];
     // The size set aside is of the other shape, unless a saved state says otherwise.
     if (state.item.shape !== shape) state.item = { ...PRESETS.find((preset) => preset.item.shape === shape).item };
-    if (state.holds !== null) state.item = scaleToVolume(state.item, state.holds);
   }
+  const named = presets().find((preset) => preset.id === state.preset)?.holds;
+  const held = state.holds ?? (named ? named[0] * VOLUME_UNITS[named[1]].cubicMeters : capacity(state.item));
   state.item = { ...state.item, look };
+  // Keeping an amount, or turning into a deli cup or takeout box: the shape that amount really comes in.
+  if (state.holds !== null || look === 'deli' || look === 'takeout') state.item = shapeFor(state.item, held);
   state.preset = '';
   drawSizes();
   drawControls();
@@ -582,7 +585,7 @@ function readHolds() {
   if (read === null) return;
   state.volumeUnit = read.unit;
   state.holds = read.cubicMeters;
-  state.item = scaleToVolume(state.item, read.cubicMeters);
+  state.item = shapeFor(state.item, read.cubicMeters);
   state.preset = '';
   drawControls();
   show();
@@ -610,7 +613,8 @@ $('volume-unit').addEventListener('change', () => {
   show({ refit: false });
 });
 $('keep').addEventListener('change', () => {
-  state.holds = $('keep').checked ? volume(state.item) : null;
+  const named = presets().find((preset) => preset.id === state.preset)?.holds;
+  state.holds = !$('keep').checked ? null : named ? named[0] * VOLUME_UNITS[named[1]].cubicMeters : capacity(state.item);
   show({ refit: false });
 });
 

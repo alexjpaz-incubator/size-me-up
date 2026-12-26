@@ -232,6 +232,40 @@ export function fromVolume(cubicMeters, unit) {
 }
 
 // The same shape and proportions, grown or shrunk until it holds this much.
+// A takeout box or a deli cup holds less than a plain shape of its outside size: it tapers, has walls and
+// a rim. These shares come from the common sizes above (a 16 oz deli cup, a 22 oz meal prep container).
+const FILL = { deli: 0.6, takeout: 0.62 };
+export const fillOf = (item) => FILL[lookOf(item)] ?? 1;
+// What the item holds, as opposed to volume(), the space its outside takes.
+export const capacity = (item) => volume(item) * fillOf(item);
+
+// The item resized to hold an amount. A deli cup and a takeout box take the proportions such containers
+// really come in, whatever was there before: deli cups share one lid, about 4 1/2 in across, and differ
+// in height; meal prep boxes come in two footprints and differ in depth. Past the sizes that are sold,
+// the whole shape grows or shrinks. Anything else keeps its own proportions.
+export function shapeFor(item, cubicMeters) {
+  const inch = 0.0254;
+  const look = lookOf(item);
+  const outside = cubicMeters / fillOf(item);
+  // A base of fixed outline whose height takes up the amount, kept between a least and a most.
+  const stand = (flat, area, least, most) => {
+    const height = outside / area;
+    const within = Math.min(most, Math.max(least, height));
+    const grown = Math.cbrt(height / within); // 1 inside the range
+    return Object.fromEntries(Object.entries({ ...flat, height: within }).map(([key, value]) => [key, typeof value === 'number' ? value * grown : value]));
+  };
+  if (look === 'deli') {
+    const across = 4.5 * inch;
+    return stand({ shape: 'cylinder', diameter: across, look }, Math.PI * (across / 2) ** 2, 1 * inch, 6.5 * inch);
+  }
+  if (look === 'takeout') {
+    const [large, small] = [[8.75, 6], [7.25, 4.75]].map(([length, width]) => ({ shape: 'box', length: length * inch, width: width * inch, look }));
+    const big = outside >= large.length * large.width * 1.45 * inch;
+    return big ? stand(large, large.length * large.width, 1.45 * inch, 3 * inch) : stand(small, small.length * small.width, 1 * inch, 2.4 * inch);
+  }
+  return scaleToVolume(item, cubicMeters);
+}
+
 export function scaleToVolume(item, cubicMeters) {
   const factor = Math.cbrt(cubicMeters / volume(item));
   const scaled = { shape: item.shape };
@@ -389,7 +423,7 @@ export function sliderRange(unit, meters) {
 export function suggestName(item, volumeUnit = 'floz') {
   if (isFlat(item)) return `Sheet, ${formatLength(item.length, 'in').replace(' in', '')} × ${formatLength(item.width, 'in')}`;
   const shape = { takeout: 'Takeout box', deli: 'Deli cup', burrito: 'Burrito' }[lookOf(item)] ?? (item.shape === 'cylinder' ? 'Cylinder' : 'Box');
-  return `${shape}, ${fromVolume(volume(item), volumeUnit)} ${VOLUME_UNITS[volumeUnit].label}`;
+  return `${shape}, ${fromVolume(capacity(item), volumeUnit)} ${VOLUME_UNITS[volumeUnit].label}`;
 }
 
 const sound = (value) => typeof value === 'number' && value > 0 && value <= 3;

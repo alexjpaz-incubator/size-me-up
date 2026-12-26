@@ -214,7 +214,7 @@ test('the person\'s own sizes are named, listed and checked', async () => {
   const { cleanPresets, formatSize, suggestName } = await import('../src/size.js');
   const cup = { shape: 'cylinder', diameter: 0.1143, height: 0.0762 };
   assert.equal(suggestName(cup), 'Cylinder, 26.4 fl oz');
-  assert.equal(suggestName(PRESETS[0].item, 'ml'), 'Takeout box, 988 mL');
+  assert.equal(suggestName(PRESETS[0].item, 'ml'), 'Takeout box, 612 mL'); // what it holds, not the space its outside takes
   assert.equal(formatSize(PRESETS[0].item, 'in'), '7 1/4 × 4 3/4 × 1 3/4 in');
   assert.equal(formatSize(cup, 'cm'), '11.4 × 7.6 cm');
   assert.equal(cleanPresets(undefined), null);
@@ -362,4 +362,30 @@ test('a size named by what it holds says so, and its outside is never smaller th
     assert.ok(volume(preset.item) >= preset.holds[0] * VOLUME_UNITS[preset.holds[1]].cubicMeters * 0.99, preset.id);
   }
   assert.deepEqual(cleanPresets(PRESETS).find((one) => one.id === 'meal-22').holds, [22, 'floz']);
+});
+
+test('an amount gives a deli cup or a takeout box the proportions they are sold in', async () => {
+  const { PRESETS, VOLUME_UNITS, capacity, shapeFor } = await import('../src/size.js');
+  const oz = VOLUME_UNITS.floz.cubicMeters;
+  const inch = 0.0254;
+  const near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
+  // A tall, thin cup typed as 12 oz comes back as a deli cup: one lid width, about 2 1/4 in high.
+  const thin = { shape: 'cylinder', diameter: 2.125 * inch, height: 6.125 * inch, look: 'deli' };
+  const cup = shapeFor(thin, 12 * oz);
+  near(cup.diameter, 4.5 * inch, 1e-9);
+  near(cup.height, 2.27 * inch, 0.05 * inch);
+  near(capacity(cup), 12 * oz, 1e-9);
+  // The common sizes come out close to the real ones in the list.
+  for (const [id, amount] of [['deli-16', 16], ['deli-32', 32], ['meal-22', 22], ['meal-28', 28], ['meal-38', 38]]) {
+    const real = PRESETS.find((preset) => preset.id === id).item;
+    const made = shapeFor(real, amount * oz);
+    for (const key of Object.keys(real)) if (typeof real[key] === 'number') near(made[key], real[key], 0.6 * inch);
+    near(capacity(made), amount * oz, 1e-9);
+  }
+  // Past what is sold the whole shape grows, and still holds the amount; a jar keeps its own proportions.
+  const huge = shapeFor(thin, 128 * oz);
+  assert.ok(huge.diameter > 4.5 * inch && huge.height / huge.diameter < 1.5);
+  near(capacity(huge), 128 * oz, 1e-9);
+  const jar = shapeFor({ shape: 'cylinder', diameter: 0.08, height: 0.16 }, 20 * oz);
+  near(jar.height / jar.diameter, 2, 1e-9);
 });
