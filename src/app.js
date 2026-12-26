@@ -1,10 +1,11 @@
 import { createScene } from './scene.js';
 import {
-  HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, compare, formatLength, fromMeters, fromVolume, keepVolume,
-  parseLength, parseVolume, scaleToVolume, sizedThing, volume,
+  GRIP_MAX, HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, describe, formatLength, fromMeters, fromVolume,
+  keepVolume, parseLength, parseVolume, scaleToVolume, sizedThing, sliderRange, toMeters, volume,
 } from './size.js';
 
 const $ = (id) => document.getElementById(id);
+const all = (selector) => document.querySelectorAll(selector);
 const STORE = 'size-me-up';
 
 const FIELDS = {
@@ -23,6 +24,9 @@ const initial = {
   volumeUnit: 'floz',
   // Set when the person typed what it holds: the sizes then change to keep holding that much (cubic meters).
   holds: null,
+  placement: 'beside',
+  labels: true,
+  words: true,
 };
 
 function load() {
@@ -42,51 +46,89 @@ const save = () => {
 
 const scene = createScene($('view'), $('labels'));
 
-function things() {
-  return THINGS.filter((thing) => state.things.includes(thing.id)).map((thing) => sizedThing(thing, state.hand));
-}
+const things = () => THINGS.filter((thing) => state.things.includes(thing.id)).map((thing) => sizedThing(thing, state.hand));
 
-function show() {
+// Draws the picture and every readout from `state`. refit: false leaves the camera alone.
+function show({ refit = true } = {}) {
   const beside = things();
-  scene.update(state.item, beside, state.unit);
-  $('grid-note').textContent = `Each square is ${UNITS[state.unit].gridLabel}.`;
-  if (document.activeElement !== $('holds')) $('holds').value = fromVolume(state.holds ?? volume(state.item), state.volumeUnit);
-  $('keep-row').hidden = state.holds === null;
-  $('compare').replaceChildren(...beside.map((thing) => {
+  scene.update({ item: state.item, things: beside, unit: state.unit, placement: state.placement, labels: state.labels, refit });
+  const poses = arrange(state.item, beside, state.placement).things;
+  $('compare').replaceChildren(...(state.words ? beside : []).map((thing, index) => {
     const line = document.createElement('li');
-    line.textContent = compare(state.item, thing);
+    line.textContent = describe(state.item, thing, state.placement, poses[index].pose);
     return line;
   }));
-  $('compare-empty').hidden = beside.length > 0;
+  $('grid-note').textContent = `Each square is ${UNITS[state.unit].gridLabel}.`;
+  const holds = fromVolume(state.holds ?? volume(state.item), state.volumeUnit);
+  if (document.activeElement !== $('holds')) $('holds').value = holds;
+  $('open-size').textContent = `Holds ${holds} ${VOLUME_UNITS[state.volumeUnit].label}`;
+  $('open-things').textContent = beside.length ? `Compare (${beside.length})` : 'Compare';
   $('hand-row').hidden = !state.things.includes('hand');
+  $('placement-note').textContent = state.placement === 'inside'
+    ? `The things stand inside the item, to show what fits. A hand wraps around a cylinder up to ${formatLength(GRIP_MAX, state.unit)} across, and carries anything else on its palm.`
+    : 'The things stand in a row next to the item.';
   save();
 }
 
-function drawFields() {
+// Sets one size from a slider or a field, moving the others when the volume is being kept.
+function setSize(key, meters) {
+  state.item[key] = meters;
+  state.preset = '';
+  if (state.holds !== null) {
+    const kept = keepVolume(state.item, key, state.holds);
+    // Keep it something that can be drawn and typed back in.
+    if (Object.values(kept).every((value) => typeof value !== 'number' || (value >= 0.002 && value <= 3))) state.item = kept;
+  }
+}
+
+// Brings the sliders, their readouts and the exact fields in line with the item. `skip` is the control in use.
+function syncSizes(skip) {
+  for (const [key] of FIELDS[state.item.shape]) {
+    const slider = $(`s-${key}`);
+    const range = sliderRange(state.unit, state.item[key]);
+    if (slider !== skip) Object.assign(slider, { min: range.min, max: range.max, step: range.step, value: range.value });
+    $(`o-${key}`).textContent = formatLength(state.item[key], state.unit);
+    const field = $(`f-${key}`);
+    if (field !== skip && field !== document.activeElement) field.value = fromMeters(state.item[key], state.unit);
+  }
+  for (const chip of all('[data-preset]')) chip.setAttribute('aria-pressed', String(chip.dataset.preset === state.preset));
+}
+
+function drawSizes() {
   const unit = UNITS[state.unit];
-  $('fields').replaceChildren(...FIELDS[state.item.shape].map(([key, label]) => {
+  const rows = FIELDS[state.item.shape];
+  $('sliders').replaceChildren(...rows.map(([key, label]) => {
+    const wrap = document.createElement('label');
+    wrap.className = 'slide';
+    const name = document.createElement('span');
+    name.textContent = label;
+    const slider = document.createElement('input');
+    Object.assign(slider, { type: 'range', id: `s-${key}` });
+    const readout = document.createElement('output');
+    readout.id = `o-${key}`;
+    slider.addEventListener('input', () => {
+      setSize(key, toMeters(Number(slider.value), state.unit));
+      syncSizes(slider);
+      show({ refit: false }); // the camera stays put, so the item is seen growing
+    });
+    slider.addEventListener('change', () => {
+      syncSizes();
+      show();
+    });
+    wrap.append(name, slider, readout);
+    return wrap;
+  }));
+  $('fields').replaceChildren(...rows.map(([key, label]) => {
     const wrap = document.createElement('label');
     wrap.className = 'field';
     const input = document.createElement('input');
     Object.assign(input, { type: 'number', inputMode: 'decimal', min: unit.step, step: unit.step, id: `f-${key}` });
-    input.value = fromMeters(state.item[key], state.unit);
     input.addEventListener('input', () => {
       const meters = parseLength(input.value, state.unit);
       input.setAttribute('aria-invalid', String(meters === null));
       if (meters === null) return;
-      state.item[key] = meters;
-      state.preset = '';
-      $('preset').value = '';
-      if (state.holds !== null) {
-        const kept = keepVolume(state.item, key, state.holds);
-        // Keep it something that can be drawn and typed back in.
-        if (Object.values(kept).every((value) => typeof value !== 'number' || (value >= 0.002 && value <= 3))) {
-          state.item = kept;
-          for (const [other] of FIELDS[kept.shape]) {
-            if (other !== key) $(`f-${other}`).value = fromMeters(kept[other], state.unit);
-          }
-        }
-      }
+      setSize(key, meters);
+      syncSizes(input);
       show();
     });
     const name = document.createElement('span');
@@ -94,56 +136,61 @@ function drawFields() {
     wrap.append(name, input);
     return wrap;
   }));
+  syncSizes();
 }
 
 function drawControls() {
-  for (const button of document.querySelectorAll('[data-shape]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.shape === state.item.shape));
-  }
-  for (const button of document.querySelectorAll('[data-unit]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.unit === state.unit));
-  }
-  for (const chip of document.querySelectorAll('[data-thing]')) {
-    chip.setAttribute('aria-pressed', String(state.things.includes(chip.dataset.thing)));
-  }
-  $('preset').value = state.preset;
+  const pressed = (selector, key, value) => {
+    for (const button of all(selector)) button.setAttribute('aria-pressed', String(button.dataset[key] === value));
+  };
+  pressed('[data-shape]', 'shape', state.item.shape);
+  pressed('[data-unit]', 'unit', state.unit);
+  pressed('[data-placement]', 'placement', state.placement);
+  for (const chip of all('[data-thing]')) chip.setAttribute('aria-pressed', String(state.things.includes(chip.dataset.thing)));
   $('volume-unit').value = state.volumeUnit;
   $('keep').checked = state.holds !== null;
+  $('show-labels').checked = state.labels;
+  $('show-compare').checked = state.words;
   $('hand').value = fromMeters(state.hand, state.unit);
   $('hand').step = UNITS[state.unit].step;
   $('hand-label').textContent = `Your hand, wrist to fingertip (${UNITS[state.unit].label})`;
-  drawFields();
+  drawSizes();
 }
 
-$('preset').append(...PRESETS.map((preset) => new Option(preset.name, preset.id)));
-$('preset').addEventListener('change', () => {
-  const preset = PRESETS.find((one) => one.id === $('preset').value);
-  if (!preset) return;
-  if (preset.item.shape !== state.item.shape) state.other = state.item;
-  state.item = { ...preset.item };
-  state.preset = preset.id;
-  state.holds = null;
-  drawControls();
-  show();
-});
+const chip = (text, data) => {
+  const button = document.createElement('button');
+  Object.assign(button, { type: 'button', className: 'chip', textContent: text });
+  Object.assign(button.dataset, data);
+  return button;
+};
+
+$('presets').append(...PRESETS.map((preset) => {
+  const button = chip(preset.name.replace(' container', ''), { preset: preset.id });
+  button.addEventListener('click', () => {
+    if (preset.item.shape !== state.item.shape) state.other = state.item;
+    state.item = { ...preset.item };
+    state.preset = preset.id;
+    state.holds = null;
+    drawControls();
+    show();
+    button.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  });
+  return button;
+}));
 
 $('things').append(...THINGS.map((thing) => {
-  const chip = document.createElement('button');
-  chip.type = 'button';
-  chip.className = 'chip';
-  chip.dataset.thing = thing.id;
-  chip.textContent = thing.name;
-  chip.addEventListener('click', () => {
+  const button = chip(thing.name, { thing: thing.id });
+  button.addEventListener('click', () => {
     state.things = state.things.includes(thing.id)
       ? state.things.filter((id) => id !== thing.id)
       : [...state.things, thing.id];
     drawControls();
     show();
   });
-  return chip;
+  return button;
 }));
 
-for (const button of document.querySelectorAll('[data-shape]')) {
+for (const button of all('[data-shape]')) {
   button.addEventListener('click', () => {
     if (button.dataset.shape === state.item.shape) return;
     [state.item, state.other] = [state.other, state.item];
@@ -154,13 +201,24 @@ for (const button of document.querySelectorAll('[data-shape]')) {
   });
 }
 
-for (const button of document.querySelectorAll('[data-unit]')) {
-  button.addEventListener('click', () => {
-    state.unit = button.dataset.unit;
-    drawControls();
-    show();
-  });
-}
+const choose = (selector, key, stateKey) => {
+  for (const button of all(selector)) {
+    button.addEventListener('click', () => {
+      state[stateKey] = button.dataset[key];
+      drawControls();
+      show();
+    });
+  }
+};
+choose('[data-unit]', 'unit', 'unit');
+choose('[data-placement]', 'placement', 'placement');
+
+const toggle = (id, stateKey) => $(id).addEventListener('change', () => {
+  state[stateKey] = $(id).checked;
+  show({ refit: false });
+});
+toggle('show-labels', 'labels');
+toggle('show-compare', 'words');
 
 $('volume-unit').append(...Object.entries(VOLUME_UNITS).map(([key, unit]) => new Option(unit.label, key)));
 
@@ -176,11 +234,18 @@ function readHolds() {
   drawControls();
   show();
 }
-$('holds').addEventListener('input', readHolds);
+// A bare amount the person typed, and what it came to, so a unit picked right after applies to it.
+let typed = null;
+$('holds').addEventListener('input', () => {
+  readHolds();
+  const text = $('holds').value.trim();
+  typed = /^[\d.,]+$/.test(text) ? { text, holds: state.holds } : null;
+});
 $('holds').addEventListener('blur', () => {
   $('holds').setAttribute('aria-invalid', 'false');
-  show(); // back to a plain number, such as 22 for "22oz"
+  show({ refit: false }); // back to a plain number, such as 22 for "22oz"
 });
+$('holds').addEventListener('keydown', (event) => event.key === 'Enter' && $('holds').blur());
 $('volume-unit').addEventListener('change', () => {
   // With an amount just typed, the new unit applies to it: 22, then mL, means 22 mL. Otherwise it only converts.
   state.volumeUnit = $('volume-unit').value;
@@ -189,17 +254,11 @@ $('volume-unit').addEventListener('change', () => {
     readHolds();
     typed = { ...typed, holds: state.holds };
   }
-  show();
-});
-// A bare amount the person typed, and what it came to, so a unit picked right after applies to it.
-let typed = null;
-$('holds').addEventListener('input', () => {
-  const text = $('holds').value.trim();
-  typed = /^[\d.,]+$/.test(text) ? { text, holds: state.holds } : null;
+  show({ refit: false });
 });
 $('keep').addEventListener('change', () => {
   state.holds = $('keep').checked ? volume(state.item) : null;
-  show();
+  show({ refit: false });
 });
 
 $('hand').addEventListener('input', () => {
@@ -211,6 +270,33 @@ $('hand').addEventListener('input', () => {
   show();
 });
 
+// --- Panels: one at a time, opened from the dock, closed by Done, Escape or a touch on the picture ---
+
+function openPanel(id) {
+  for (const panel of all('.panel')) panel.hidden = panel.id !== id || !panel.hidden;
+  for (const button of all('[data-open]')) button.setAttribute('aria-expanded', String(!$(button.dataset.open).hidden));
+}
+for (const button of all('[data-open]')) button.addEventListener('click', () => openPanel(button.dataset.open));
+for (const button of all('[data-close]')) button.addEventListener('click', () => openPanel(''));
+$('view').addEventListener('pointerdown', () => openPanel(''));
+document.addEventListener('keydown', (event) => event.key === 'Escape' && openPanel(''));
+
+// --- Layout: tell the picture which part of it the controls cover ---
+
+const sideways = window.matchMedia('(orientation: landscape) and (max-height: 560px)');
+function measure() {
+  const dock = $('dock').getBoundingClientRect();
+  document.documentElement.style.setProperty('--dock', `${Math.round(dock.height)}px`);
+  const top = Math.round($('top').getBoundingClientRect().bottom);
+  scene.setInsets(sideways.matches
+    ? { right: Math.round(dock.width), bottom: 0, top: Math.min(top, 60) }
+    : { right: 0, bottom: Math.round(dock.height), top: Math.min(top, 140) });
+}
+new ResizeObserver(measure).observe($('dock'));
+new ResizeObserver(measure).observe($('top'));
+sideways.addEventListener('change', measure);
+window.addEventListener('resize', measure);
+
 // --- AR ---
 
 let session = null;
@@ -221,6 +307,7 @@ $('ar-overlay').addEventListener('beforexrselect', (event) => {
 });
 
 $('ar').addEventListener('click', async () => {
+  openPanel('');
   $('ar-note').hidden = true;
   try {
     $('ar-overlay').hidden = false;
@@ -241,6 +328,7 @@ $('ar').addEventListener('click', async () => {
     $('ar-overlay').hidden = true;
     $('ar-note').hidden = false;
     $('ar-note').textContent = 'The camera view could not start. Allow the camera for this page, then try again.';
+    openPanel('panel-view');
   }
 });
 
@@ -257,4 +345,5 @@ offline();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 
 drawControls();
+measure();
 show();

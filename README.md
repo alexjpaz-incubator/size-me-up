@@ -5,16 +5,22 @@ meal prep container" and wonder what that looks like.
 
 ![The item beside a soda can and a hand](docs/preview.png)
 
-- **The item** is a box (length, width, height) or a cylinder (across, height), in inches or centimeters.
-  Start from a common container or type your own size.
-- **Holds** sizes it by volume: type `22oz`, `650 ml`, `1.5 L` or `2 cups` and tap Box or Cylinder. The shape keeps
-  its proportions and resizes to hold that much; change one size and the others follow.
-- **Next to** puts true-scale things beside it: a soda can, a hand, a bank card, a phone, a dinner plate,
-  a sheet of letter paper. Give your own hand's length and the hand becomes yours.
-- Under the picture it says the same in words: "A third as tall as a soda can, and 3 times as wide."
-- **See it on your counter** shows the row through the phone's camera, standing on a real surface at real
-  size. Then hold your own hand beside it. This needs WebXR with hit testing: Chrome on an Android phone
-  with ARCore. The button stays hidden where that is missing.
+The picture fills the screen and the controls float on it, upright or on its side.
+
+- **Always there:** a strip of common sizes to scroll through, Box or Cylinder, and a slider for each size
+  (length, width, height, or across and height). The camera holds still while a slider moves, so the item
+  is seen growing.
+- **Holds** sizes it by volume: type `22oz`, `650 ml`, `1.5 L` or `2 cups`. The shape keeps its proportions
+  and resizes to hold that much; change one size and the others follow. Exact sizes can be typed there too.
+- **Compare** picks true-scale things: a soda can, a hand, a bank card, a phone, a dinner plate, a sheet of
+  letter paper. They stand **beside** the item or **inside** it, which shows what fits. Inside, the hand
+  wraps around a cylinder it can grip and carries anything else on its palm. Give your own hand's length
+  and the hand becomes yours.
+- **Show** turns the sizes on the picture and the words ("A third as tall as a soda can, and 3 times as
+  wide.") on and off, and switches inches and centimeters.
+- **On my counter** shows it all through the phone's camera, standing on a real surface at real size.
+  This needs WebXR with hit testing: Chrome on an Android phone with ARCore. The button stays hidden
+  where that is missing.
 
 Nothing is sent anywhere. The last size is kept in the browser's local storage.
 

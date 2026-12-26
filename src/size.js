@@ -200,3 +200,84 @@ export function keepVolume(item, key, cubicMeters) {
   const factor = Math.sqrt(cubicMeters / volume(item));
   return { ...item, length: item.length * factor, width: item.width * factor };
 }
+
+// --- Beside or inside ---
+
+
+// Whether a thing fits inside the item standing as drawn, turned any way on the floor. Returns '' when it
+// fits, or what stops it: 'tall' or 'wide'.
+export function misfit(item, thing) {
+  const size = footprint(item);
+  if (thing.h > size.h + 1e-9) return 'tall';
+  const round = thing.id === 'can' || thing.id === 'plate';
+  if (item.shape === 'cylinder') {
+    const across = round ? thing.w : Math.hypot(thing.w, thing.d);
+    return across > size.w + 1e-9 ? 'wide' : '';
+  }
+  const [long, short] = [Math.max(size.w, size.d), Math.min(size.w, size.d)];
+  const fits = Math.max(thing.w, thing.d) <= long + 1e-9 && Math.min(thing.w, thing.d) <= short + 1e-9;
+  return fits ? '' : 'wide';
+}
+
+// "A soda can fits inside." or "A soda can is too tall to fit inside."
+export function fitWords(item, thing) {
+  const why = misfit(item, thing);
+  const name = capitalize(thing.a);
+  return why ? `${name} is too ${why} to fit inside.` : `${name} fits inside.`;
+}
+
+export const GRIP_MAX = 0.11; // the widest cylinder a hand is drawn wrapped around
+
+// Where everything goes. `placement` is 'beside' (a row, the item first) or 'inside' (the things stand in
+// the item; the hand wraps around a cylinder it can grip, and otherwise lies under the item, palm up).
+// Returns the item's and each thing's place, each thing's pose, and the size of the whole.
+export function arrange(item, things, placement = 'beside', gap = 0.03) {
+  const size = footprint(item);
+  if (placement !== 'inside') {
+    const row = layout(item, things, gap);
+    return {
+      item: { x: row.xs[0], y: 0 },
+      things: things.map((thing, index) => ({ x: row.xs[index + 1], y: 0, z: 0, pose: 'flat' })),
+      width: row.width, depth: row.depth, height: row.height,
+    };
+  }
+  const hand = things.find((thing) => thing.id === 'hand');
+  const scale = hand?.scale ?? 1;
+  const grip = Boolean(hand) && item.shape === 'cylinder' && item.diameter <= GRIP_MAX;
+  const lift = hand && !grip ? hand.h : 0;
+  const others = things.filter((thing) => thing.id !== 'hand');
+  const total = others.reduce((sum, thing) => sum + thing.w, 0) + 0.01 * Math.max(0, others.length - 1);
+  let left = -total / 2;
+  const places = new Map(others.map((thing) => {
+    const x = left + thing.w / 2;
+    left += thing.w + 0.01;
+    return [thing.id, { x, y: lift, z: 0, pose: 'flat' }];
+  }));
+  if (hand) {
+    // Palm up, with the middle of the palm under the middle of the item.
+    places.set('hand', grip ? { x: 0, y: 0, z: 0, pose: 'grip' } : { x: -0.009 * scale, y: 0, z: -0.0445 * scale, pose: 'palm' });
+  }
+  const reach = grip ? 0.07 * scale : 0;
+  return {
+    item: { x: 0, y: lift },
+    things: things.map((thing) => places.get(thing.id)),
+    width: Math.max(size.w + reach, total, hand && !grip ? hand.w : 0),
+    // The palm is off the hand's middle, so the fingers reach further back than half its length.
+    depth: Math.max(size.d + reach, ...others.map((thing) => thing.d), hand && !grip ? hand.d * 1.5 : 0),
+    height: lift + Math.max(size.h, ...others.map((thing) => thing.h), grip ? 0.09 * scale : 0),
+  };
+}
+
+// The line under the picture for one thing.
+export function describe(item, thing, placement, pose) {
+  if (placement !== 'inside') return compare(item, thing);
+  if (thing.id !== 'hand') return fitWords(item, thing);
+  return pose === 'grip' ? `In a hand. ${compare(item, thing)}` : `On a palm. ${compare(item, thing)}`;
+}
+
+// Slider ends for a length, in the unit's own numbers. They widen when the size is already past them.
+export function sliderRange(unit, meters) {
+  const [min, max, step] = unit === 'in' ? [0.5, 16, 0.125] : [1, 40, 0.5];
+  const value = meters / UNITS[unit].meters;
+  return { min, max: Math.max(max, Math.ceil(value * 1.25)), step, value: Math.max(min, Math.round(value / step) * step) };
+}
