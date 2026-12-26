@@ -307,10 +307,10 @@ test('comparisons and scenes name real things and can be told apart', async () =
   const { COMPARISONS, SCENES, arrange, comparisonAt, sceneParts, sizedThing, THINGS } = await import('../src/size.js');
   const ids = THINGS.map((thing) => thing.id);
   COMPARISONS.forEach((one, index) => {
-    assert.ok(one.things.every((id) => ids.includes(id)), one.id);
+    assert.ok(one.things.length <= 1 && one.things.every((id) => ids.includes(id)), one.id);
     assert.equal(comparisonAt({ ...one, things: [...one.things].reverse() }), index);
   });
-  assert.equal(comparisonAt({ things: ['phone'], placement: 'beside' }), -1);
+  assert.equal(comparisonAt({ things: ['can', 'hand'], placement: 'beside' }), -1);
   for (const scene of SCENES) {
     const { item, comparison } = sceneParts(scene);
     assert.ok(item.height > 0 && comparison, scene.id);

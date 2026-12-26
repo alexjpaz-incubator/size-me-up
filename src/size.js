@@ -408,15 +408,17 @@ export function coverCrop(pictureAspect, sheetAspect) {
 
 // --- Comparisons and scenes: ready-made ways to look at a size ---
 
-// What stands with the item and how, one tap each. A sheet "gripped" is pinched; a wide or long thing
+// What stands with the item and how, one tap each, and one thing each so the picture stays clear. A sheet "gripped" is pinched; a wide or long thing
 // rides on the palm (see arrange).
 export const COMPARISONS = [
-  { id: 'can-hand', name: 'Beside a can and a hand', things: ['can', 'hand'], placement: 'beside' },
+  { id: 'can', name: 'Beside a soda can', things: ['can'], placement: 'beside' },
+  { id: 'hand', name: 'Beside a hand', things: ['hand'], placement: 'beside' },
   { id: 'grip', name: 'Held in a hand', things: ['hand'], placement: 'inside', handPose: 'grip' },
   { id: 'palm', name: 'Resting on a palm', things: ['hand'], placement: 'inside', handPose: 'palm' },
   { id: 'plate', name: 'On a dinner plate', things: ['plate'], placement: 'inside' },
   { id: 'paper', name: 'On letter paper', things: ['paper'], placement: 'inside' },
-  { id: 'card-phone', name: 'Beside a card and a phone', things: ['card', 'phone'], placement: 'beside' },
+  { id: 'card', name: 'Beside a bank card', things: ['card'], placement: 'beside' },
+  { id: 'phone', name: 'Beside a phone', things: ['phone'], placement: 'beside' },
   { id: 'alone', name: 'By itself', things: [], placement: 'beside' },
 ];
 // Which comparison a state shows, or -1 when it is one of the person's own making.
@@ -429,7 +431,7 @@ export const SCENES = [
   { id: 'card-in-hand', name: 'Hand holding a business card', preset: 'business-card', compare: 'grip' },
   { id: 'can-in-hand', name: 'Hand gripping a soda can', item: { shape: 'cylinder', diameter: 0.066, height: 0.122 }, compare: 'grip' },
   { id: 'meal-on-plate', name: 'Meal prep container on a plate', preset: 'meal-22', compare: 'plate' },
-  { id: 'deli-by-can', name: 'Deli cup beside a can and a hand', preset: 'deli-16', compare: 'can-hand' },
+  { id: 'deli-by-can', name: 'Deli cup beside a soda can', preset: 'deli-16', compare: 'can' },
   { id: 'burrito-in-hand', name: 'Burrito in a hand', preset: 'burrito', compare: 'grip' },
   { id: 'sticker-on-paper', name: 'Sticker on letter paper', preset: 'sticker-2', compare: 'paper' },
 ];
