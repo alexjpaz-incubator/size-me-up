@@ -19,7 +19,10 @@ The picture fills the screen and the controls float on it, upright or on its sid
   wraps around a cylinder it can grip and carries anything else on its palm; Grip or Palm can be chosen
   by hand for a cylinder. Give your own hand's length
   and the hand becomes yours.
-- **Settings** has the looks: a theme for the page and the picture (Auto, Light, Dark, Neon, Pastel,
+- **Settings** opens a tray where the controls were: pick what to change (theme, style, hand shape, a skin),
+  then swipe the picture or use the arrows to step through the choices, with Undo. "More settings" has the
+  full list. **New**, beside Edit, makes a size right in the controls: set the sliders, name it, Save.
+- The looks: a theme for the page and the picture (Auto, Light, Dark, Neon, Pastel,
   Blueprint, Sunset), how the things are drawn (Real, Clay, Glass, Lines), and a skin for each thing, such as
   a striped can, a hand in six shapes (jointed, simple, mitten, blocky, paper, bones) with skin tones, rubber gloves, robots, wood and mittens, lined paper or a phone with its screen on.
 - **Settings** also turns the sizes on the picture and the words ("A third as tall as a soda can, and 3 times as

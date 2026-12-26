@@ -583,15 +583,11 @@ for (const button of all('[data-close]')) button.addEventListener('click', () =>
 $('view').addEventListener('pointerdown', () => keepsOpen() || openPanel(''));
 document.addEventListener('keydown', (event) => event.key === 'Escape' && openPanel(''));
 
-// --- Settings layouts being tried, each on its own preview address ---
-// <html data-settings="tray | aside | swipe"> picks how Settings opens; data-newsize="tray" adds making a
-// size from the controls. Without them the app is as it was.
+// --- Settings: a tray where the controls were. Pick what to change, then swipe the picture through it ---
 
-const LAYOUT = document.documentElement.dataset.settings || 'panel';
-const NEW_SIZE = document.documentElement.dataset.newsize === 'tray';
-const settingsPanel = () => $(LAYOUT === 'swipe' ? 'swipe-tray' : 'panel-view') ?? $('panel-view');
-// The picture can be turned while a tray is open or the panel has stepped aside: a touch on it closes nothing.
-const keepsOpen = () => document.body.classList.contains('tray-open') || $('panel-view').classList.contains('aside');
+const settingsPanel = () => $('swipe-tray') ?? $('panel-view');
+// The picture is swiped while the tray is open: a touch on it closes nothing.
+const keepsOpen = () => document.body.classList.contains('tray-open');
 // Every set of choices that changes a look, as its name and its buttons.
 const choiceGroups = () => [
   ['Theme', [...all('#themes [data-theme-choice]')]],
@@ -611,9 +607,7 @@ function undoLooks() {
 function settingsOpened(wasOpen) {
   const open = !settingsPanel().hidden;
   if (open && !wasOpen) looksBefore = choiceGroups().map(([, buttons]) => buttons.find(isPressed));
-  document.body.classList.toggle('tray-open', open && (LAYOUT === 'tray' || LAYOUT === 'swipe'));
-  $('panel-view').classList.remove('aside');
-  if ($('aside-pill')) $('aside-pill').hidden = true;
+  document.body.classList.toggle('tray-open', open);
   afterSettings?.(open);
   measure();
 }
@@ -621,61 +615,8 @@ let afterSettings = null;
 let afterPresets = null;
 const quiet = (text) => Object.assign(document.createElement('button'), { type: 'button', className: 'quiet', textContent: text });
 
-if (LAYOUT === 'tray') {
-  // A: Settings stands where the controls were, in tabs, one row of choices each. The picture stays whole.
-  const panel = $('panel-view');
-  const handRow = document.querySelector('[data-hand-model]').closest('.skin-row');
-  const more = [...panel.children].filter((node) => !node.matches('.panel-top, #themes, #styles, #skins') && !['Theme', 'How the things are drawn', 'Skins'].includes(node.textContent));
-  for (const heading of panel.querySelectorAll(':scope > h3')) if (!more.includes(heading)) heading.remove();
-  const tabs = [['Theme', [$('themes')]], ['Drawn as', [$('styles')]], ['Hand', [handRow]], ['Things', [$('skins')]], ['More', more]];
-  const bar = Object.assign(document.createElement('div'), { className: 'tabs' });
-  bar.setAttribute('role', 'tablist');
-  const panes = tabs.map(([name, nodes]) => {
-    const pane = Object.assign(document.createElement('div'), { className: 'pane', hidden: true });
-    pane.append(...nodes);
-    const tab = chip(name, { tab: name });
-    tab.setAttribute('role', 'tab');
-    tab.addEventListener('click', () => {
-      for (const other of panes) other.pane.hidden = other.pane !== pane;
-      for (const other of panes) other.tab.setAttribute('aria-pressed', String(other.tab === tab));
-      measure();
-    });
-    bar.append(tab);
-    return { pane, tab };
-  });
-  panel.append(bar, ...panes.map((one) => one.pane));
-  const undo = quiet('Undo');
-  undo.addEventListener('click', undoLooks);
-  panel.querySelector('.panel-top').insertBefore(undo, panel.querySelector('[data-close]'));
-  panes[0].pane.hidden = false;
-  for (const one of panes) one.tab.setAttribute('aria-pressed', String(one === panes[0]));
-}
-
-if (LAYOUT === 'aside') {
-  // B: the panel as it is, but it steps aside after each choice so the change can be seen.
-  const panel = $('panel-view');
-  const pill = Object.assign(document.createElement('p'), { id: 'aside-pill', hidden: true });
-  pill.setAttribute('role', 'status');
-  document.querySelector('main').append(pill);
-  panel.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-theme-choice], [data-style], [data-hand-model], [data-skin]');
-    if (!button) return;
-    panel.classList.add('aside');
-    pill.textContent = `Showing ${button.textContent}. Tap to bring the list back.`;
-    pill.hidden = false;
-  });
-  // A tap brings it back; a drag turns the picture.
-  let down = null;
-  document.addEventListener('pointerdown', (event) => { down = panel.classList.contains('aside') ? [event.clientX, event.clientY] : null; }, true);
-  document.addEventListener('pointerup', (event) => {
-    if (!down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 8) return;
-    panel.classList.remove('aside');
-    pill.hidden = true;
-  }, true);
-}
-
-if (LAYOUT === 'swipe') {
-  // C: pick what to change, then swipe the picture (or use the arrows) to step through every choice.
+{
+  // Settings: pick what to change, then swipe the picture (or use the arrows) to step through every choice.
   const tray = Object.assign(document.createElement('section'), { id: 'swipe-tray', className: 'panel', hidden: true });
   tray.setAttribute('aria-label', 'Settings');
   const name = Object.assign(document.createElement('p'), { id: 'swipe-name' });
@@ -742,8 +683,8 @@ if (LAYOUT === 'swipe') {
   });
 }
 
-if (NEW_SIZE) {
-  // D: a new size is made right in the controls: a name, Save, and the sliders, the picture in full view.
+{
+  // A new size is made right in the controls: a name, Save, and the sliders, the picture in full view.
   const dock = $('dock');
   const row = Object.assign(document.createElement('form'), { id: 'new-size', className: 'row naming-only' });
   const field = Object.assign(document.createElement('label'), { className: 'field' });
