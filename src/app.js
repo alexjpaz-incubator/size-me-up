@@ -34,6 +34,7 @@ const initial = {
   style: 'real', // how the things are drawn: a style's id from themes.js
   skins: {}, // thing id to skin id, for the ones the person changed
   handModel: HAND_MODELS[0].id, // the hand's shape: an id from themes.js
+  pinch: 'top', // or 'side': where the hand pinches a sheet it holds up
   handPose: 'auto', // or 'grip', 'palm': how the hand holds the item when things are inside
   thingsBefore: null, // what was compared before a preset brought its own things
   presets: null, // the person's own list of common sizes; null means the built-in one
@@ -90,9 +91,9 @@ const things = () => THINGS.filter((thing) => state.things.includes(thing.id)).m
 function show({ refit = true } = {}) {
   const beside = things();
   if (!state.things.includes(highlight)) highlight = '';
-  scene.update({ item: state.item, things: beside, unit: state.unit, placement: state.placement, handPose: state.handPose, labels: state.labels, refit, highlight,
+  scene.update({ item: state.item, things: beside, unit: state.unit, placement: state.placement, handPose: state.handPose, pinch: state.pinch, labels: state.labels, refit, highlight,
     skins: state.skins, style: state.style, handModel: state.handModel });
-  const poses = arrange(state.item, beside, state.placement, state.handPose).things;
+  const poses = arrange(state.item, beside, state.placement, state.handPose, undefined, state.pinch).things;
   $('compare').replaceChildren(...(state.words ? beside : []).map((thing, index) => {
     const line = document.createElement('li');
     line.append(...describeParts(state.item, thing, state.placement, poses[index].pose).map((part) => {
@@ -117,12 +118,17 @@ function show({ refit = true } = {}) {
   $('open-things').textContent = beside.length ? `Compare (${beside.length})` : 'Compare';
   $('hand-row').hidden = !state.things.includes('hand');
   $('pose-row').hidden = !state.things.includes('hand') || state.placement !== 'inside';
-  $('pose-note').textContent = state.item.shape === 'box'
-    ? 'A box always rides on the palm.'
-    : 'Auto grips a cylinder the hand can get around, and carries a wide or short one on the palm.';
-  $('placement-note').textContent = state.placement === 'inside'
-    ? `The things stand inside the item, to show what fits. The hand holds the item.`
-    : 'The things stand in a row next to the item.';
+  const sheet = isFlat(state.item);
+  $('pinch-seg').hidden = !sheet;
+  $('pose-seg').hidden = sheet;
+  $('pose-note').textContent = sheet ? 'The hand holds the sheet up between forefinger and thumb.'
+    : state.item.shape === 'box' ? 'A box always rides on the palm.'
+      : 'Auto grips a cylinder the hand can get around, and carries a wide or short one on the palm.';
+  // Nothing goes inside a sheet: its second choice is to be held up.
+  document.querySelector('[data-placement="inside"]').textContent = sheet ? 'Held up' : 'Inside it';
+  const held = sheet ? (state.things.includes('hand') ? 'The hand holds the sheet up. The rest stay on the counter.' : 'Add the hand under "Compare with" to have it hold the sheet up.')
+    : 'The things stand inside the item, to show what fits. The hand holds the item.';
+  $('placement-note').textContent = state.placement === 'inside' ? held : 'The things stand in a row next to the item.';
   save();
 }
 
@@ -205,6 +211,7 @@ function drawControls() {
   pressed('[data-unit]', 'unit', state.unit);
   pressed('[data-placement]', 'placement', state.placement);
   pressed('[data-pose]', 'pose', state.handPose);
+  pressed('[data-pinch]', 'pinch', state.pinch);
   pressed('[data-theme-choice]', 'themeChoice', THEMES.some((one) => one.id === state.theme) ? state.theme : 'auto');
   pressed('[data-style]', 'style', state.style);
   pressed('[data-hand-model]', 'handModel', handModelOf(state.handModel).id);
@@ -243,13 +250,15 @@ function usePreset(preset) {
   // A preset can bring its own company: a sticker is shown with a bank card alone, right beside it.
   // What was there before comes back with the next preset that brings none.
   if (preset.with) {
-    state.thingsBefore ??= state.things;
-    state.things = [...preset.with];
+    // Going from one sheet to another keeps what is there, a hand added to hold it included.
+    if (!state.thingsBefore) {
+      state.thingsBefore = state.things;
+      state.things = [...preset.with];
+    }
   } else if (state.thingsBefore) {
     state.things = state.thingsBefore;
     state.thingsBefore = null;
   }
-  if (isFlat(state.item)) state.placement = 'beside'; // nothing fits inside a sheet
   drawControls();
   show();
 }
@@ -345,7 +354,7 @@ $('preset-reset').addEventListener('click', () => {
 $('things').append(...THINGS.map((thing) => {
   const button = chip(thing.name, { thing: thing.id });
   button.addEventListener('click', () => {
-    state.thingsBefore = null; // their own choice now: nothing to bring back
+    if (!isFlat(state.item)) state.thingsBefore = null; // their own choice now: nothing to bring back
     state.things = state.things.includes(thing.id)
       ? state.things.filter((id) => id !== thing.id)
       : [...state.things, thing.id];
@@ -378,6 +387,7 @@ const choose = (selector, key, stateKey) => {
 choose('[data-unit]', 'unit', 'unit');
 choose('[data-placement]', 'placement', 'placement');
 choose('[data-pose]', 'pose', 'handPose');
+choose('[data-pinch]', 'pinch', 'pinch');
 // --- Looks: the theme, how the things are drawn, and each thing's skin ---
 
 const hex = (number) => `#${number.toString(16).padStart(6, '0')}`;

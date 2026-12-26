@@ -266,8 +266,30 @@ export const GRIP_MIN_HEIGHT = 0.06; // and the shortest: a lid or a puck lies o
 // the item; the hand wraps around a cylinder it can grip, and otherwise lies under the item, palm up).
 // Returns the item's and each thing's place, each thing's pose, and the size of the whole.
 // `handPose` is 'auto', or the person's own choice of 'grip' or 'palm'. Only a cylinder can be gripped.
-export function arrange(item, things, placement = 'beside', handPose = 'auto', gap = 0.03) {
+export function arrange(item, things, placement = 'beside', handPose = 'auto', gap = 0.03, pinch = 'top') {
   const size = footprint(item);
+  const holder = things.find((thing) => thing.id === 'hand');
+  if (placement === 'inside' && isFlat(item) && holder) {
+    // A sheet is held up, standing, pinched at its top edge or its side. The rest stay on the counter beside it.
+    const scale = holder.scale ?? 1;
+    const others = things.filter((thing) => thing.id !== 'hand');
+    const row = layout(item, others, gap);
+    const places = new Map(others.map((thing, index) => [thing.id, { x: row.xs[index + 1], y: 0, z: 0, pose: 'flat' }]));
+    const lift = 0.02;
+    const side = pinch === 'side';
+    const bite = Math.min(0.016 * scale, (side ? size.w : size.d) * 0.4); // how far in from the edge the pinch is
+    places.set('hand', side
+      ? { x: row.xs[0] - size.w / 2 + bite, y: lift + size.d / 2, z: 0, pose: 'pinch-side' }
+      : { x: row.xs[0], y: lift + size.d - bite, z: 0, pose: 'pinch-top' });
+    return {
+      item: { x: row.xs[0], y: lift, upright: true },
+      things: things.map((thing) => places.get(thing.id)),
+      width: row.width + (side ? 0.1 * scale : 0),
+      depth: Math.max(row.depth, 0.14 * scale),
+      height: side ? Math.max(lift + size.d, lift + size.d / 2 + 0.06 * scale) : lift + size.d + 0.06 * scale,
+    };
+  }
+  if (placement === 'inside' && isFlat(item)) return arrange(item, things, 'beside', handPose, gap);
   if (placement !== 'inside') {
     const row = layout(item, things, gap);
     return {
@@ -307,6 +329,8 @@ export function arrange(item, things, placement = 'beside', handPose = 'auto', g
 // The line over the picture for one thing, in pieces.
 export function describeParts(item, thing, placement, pose) {
   if (placement !== 'inside') return compareParts(item, thing);
+  // Nothing fits inside a sheet: held up, it is still compared by its length and width.
+  if (isFlat(item)) return [...(pose?.startsWith('pinch') ? [{ text: 'Pinched. ' }] : []), ...compareParts(item, thing)];
   if (thing.id !== 'hand') return fitParts(item, thing);
   // "In a hand. …" would name the hand twice; the sentence's own "a hand" is the one to tap.
   return [{ text: pose === 'grip' ? 'Held. ' : 'On the palm. ' }, ...compareParts(item, thing)];

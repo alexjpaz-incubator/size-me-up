@@ -53,7 +53,11 @@ try {
     <p id="placement-note" class="small"></p>
     <div id="pose-row" hidden>
       <h3>How the hand holds it</h3>
-      <div class="seg" role="group" aria-label="How the hand holds it">
+      <div id="pinch-seg" class="seg" role="group" aria-label="Where the hand pinches it" hidden>
+        <button type="button" data-pinch="top">Top edge</button>
+        <button type="button" data-pinch="side">Side</button>
+      </div>
+      <div id="pose-seg" class="seg" role="group" aria-label="How the hand holds it">
         <button type="button" data-pose="auto">Auto</button>
         <button type="button" data-pose="grip">Grip</button>
         <button type="button" data-pose="palm">Palm</button>
