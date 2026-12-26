@@ -1,6 +1,7 @@
 import { createScene } from './scene.js';
 import { EFFECTS, HAND_MODELS, SKINS, effectOf, STYLES, THEMES, handModelOf, resolveTheme, skinOf } from './themes.js';
 import { thingIcon } from './icons.js';
+import { findProducts, lookUp, sureWords } from './products.js';
 import { COMPARISONS, SCENES, comparisonAt, sceneParts } from './size.js';
 import {
   HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, cleanPresets, describeParts, formatLength, formatSize,
@@ -48,6 +49,8 @@ const initial = {
   volumeUnit: 'floz',
   // Set when the person typed what it holds: the sizes then change to keep holding that much (cubic meters).
   holds: null,
+  // A product found by searching: one more size, first in the list, until the next one is found.
+  found: null,
   placement: 'beside',
   labels: true,
   words: true,
@@ -66,7 +69,7 @@ function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE));
     if (saved?.item?.shape in FIELDS && saved.unit in UNITS) {
-      const loaded = { ...initial, ...saved, presets: cleanPresets(saved.presets) };
+      const loaded = { ...initial, ...saved, presets: cleanPresets(saved.presets), found: cleanFound(saved.found) };
       if (!loaded.several) loaded.things = loaded.things.slice(0, 1);
       return loaded;
     }
@@ -145,9 +148,12 @@ function show({ refit = true } = {}) {
     return line;
   }));
   $('grid-note').textContent = `Each square is ${UNITS[state.unit].gridLabel}.`;
+  // A found product's size is never a measurement of ours: say so for as long as it shows.
+  $('found-note').hidden = state.preset !== 'found' || !state.found;
+  if (state.found) $('found-note').textContent = `${state.found.name}: ${sureWords(state.found).toLowerCase()}.`;
   // A size picked from the list holds what its name says. The shape is its outside, which as a plain box
   // or cylinder would hold more, so the note says which number is which.
-  const named = state.holds === null ? presets().find((preset) => preset.id === state.preset)?.holds : null;
+  const named = state.holds === null ? sizes().find((preset) => preset.id === state.preset)?.holds : null;
   const outside = fromVolume(volume(state.item), state.volumeUnit);
   const holds = named ? fromVolume(named[0] * VOLUME_UNITS[named[1]].cubicMeters, state.volumeUnit) : fromVolume(state.holds ?? capacity(state.item), state.volumeUnit);
   $('holds-note').hidden = !named || holds === outside;
@@ -315,6 +321,7 @@ const chip = (text, data) => {
 // --- Common sizes: the built-in list until the person changes it, then their own ---
 
 const presets = () => state.presets ?? PRESETS;
+const sizes = () => (state.found ? [state.found, ...presets()] : presets());
 let removed = null; // the size last deleted, and where it was, for Undo
 
 function usePreset(preset) {
@@ -350,7 +357,7 @@ function drawPresets() {
   edit.setAttribute('aria-expanded', String(!more.hidden));
   edit.dataset.open = more.id;
   edit.addEventListener('click', () => openPanel(more.id));
-  $('presets').replaceChildren(...presets().map((preset) => {
+  $('presets').replaceChildren(...sizes().map((preset) => {
     const button = chip(preset.name.replace(' container', ''), { preset: preset.id });
     button.setAttribute('aria-pressed', String(preset.id === state.preset));
     button.addEventListener('click', () => {
@@ -359,7 +366,17 @@ function drawPresets() {
     });
     return button;
   }));
-  $('presets').prepend(edit); // first, so it is in view without scrolling
+  // Find looks a product up by name; what it found is the first size after it.
+  const find = chip('Find', {});
+  find.setAttribute('aria-label', 'Find a product');
+  find.classList.add('edit');
+  find.dataset.open = 'panel-find';
+  find.setAttribute('aria-expanded', String(!$('panel-find').hidden));
+  find.addEventListener('click', () => {
+    openPanel('panel-find');
+    if (!$('panel-find').hidden) $('find').focus();
+  });
+  $('presets').prepend(edit, find); // first, so they are in view without scrolling
   afterPresets?.();
 
   $('preset-name').placeholder = suggestName(state.item, state.volumeUnit);
@@ -456,7 +473,7 @@ $('shape-menu').addEventListener('change', () => {
     // The size set aside is of the other shape, unless a saved state says otherwise.
     if (state.item.shape !== shape) state.item = { ...PRESETS.find((preset) => preset.item.shape === shape).item };
   }
-  const named = presets().find((preset) => preset.id === state.preset)?.holds;
+  const named = sizes().find((preset) => preset.id === state.preset)?.holds;
   const held = state.holds ?? (named ? named[0] * VOLUME_UNITS[named[1]].cubicMeters : capacity(state.item));
   state.item = { ...state.item, look };
   // Keeping an amount, or turning into a deli cup or takeout box: the shape that amount really comes in.
@@ -616,7 +633,7 @@ $('volume-unit').addEventListener('change', () => {
   show({ refit: false });
 });
 $('keep').addEventListener('change', () => {
-  const named = presets().find((preset) => preset.id === state.preset)?.holds;
+  const named = sizes().find((preset) => preset.id === state.preset)?.holds;
   state.holds = !$('keep').checked ? null : named ? named[0] * VOLUME_UNITS[named[1]].cubicMeters : capacity(state.item);
   show({ refit: false });
 });
@@ -694,6 +711,70 @@ function drawScenes() {
   const still = was === JSON.stringify([state.item, state.things, state.placement, state.handPose]);
   for (const button of all('[data-scene]')) button.setAttribute('aria-pressed', String(still && button.dataset.scene === id));
 }
+
+// --- Find: a product by its name, from the list kept here or, when asked, from Open Food Facts ---
+
+// What was saved of a found product, checked like any saved size.
+function cleanFound(saved) {
+  const [clean] = cleanPresets(saved ? [{ ...saved, id: 'found' }] : null) ?? [];
+  if (!clean) return null;
+  return { ...clean, sure: saved.sure === 'estimated' ? 'estimated' : 'about', ...(saved.sure === 'estimated' ? { amount: String(saved.amount ?? '').slice(0, 20) } : {}) };
+}
+function useFound(found) {
+  state.found = found;
+  usePreset(found);
+  drawSizes();
+  openPanel('');
+  $('presets').scrollTo({ left: 0, behavior: 'smooth' });
+  say(found.name);
+}
+function foundRow(found) {
+  const row = document.createElement('button');
+  row.type = 'button';
+  row.className = 'found';
+  const name = Object.assign(document.createElement('strong'), { textContent: found.name });
+  const size = Object.assign(document.createElement('span'), { textContent: `${formatSize(found.item, state.unit)}. ${sureWords(found)}.` });
+  row.append(name, size);
+  row.addEventListener('click', () => useFound(found));
+  return row;
+}
+let asking = 0; // counts lookups, so a slow answer to an older question is dropped
+function drawFound() {
+  const query = $('find').value.trim();
+  const here = findProducts(query);
+  asking += 1;
+  $('find-here').replaceChildren(...here.map(foundRow));
+  $('find-online').replaceChildren();
+  $('find-ask').hidden = query.length < 2;
+  $('find-ask').disabled = false;
+  $('find-ask').textContent = 'Look in Open Food Facts';
+  $('find-note').textContent = !query
+    ? 'Type a product, like "owala" or "fage yogurt".'
+    : here.length ? 'Sizes here are close, not measured: check the maker for a tight fit.' : 'Not in the list kept here. Groceries can be looked up online.';
+}
+$('find').addEventListener('input', drawFound);
+$('find-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!$('find-ask').hidden) $('find-ask').click();
+});
+$('find-ask').addEventListener('click', async () => {
+  const query = $('find').value.trim();
+  const mine = asking += 1;
+  $('find-ask').disabled = true;
+  $('find-ask').textContent = 'Looking';
+  let found = null;
+  try { found = await lookUp(query); } catch { /* said below */ }
+  if (mine !== asking) return;
+  $('find-ask').disabled = false;
+  $('find-ask').textContent = 'Look in Open Food Facts';
+  $('find-online').replaceChildren(...(found ?? []).map(foundRow));
+  $('find-note').textContent = !found
+    ? 'Could not reach Open Food Facts. Try again in a bit.'
+    : found.length
+      ? 'From Open Food Facts, which lists what a pack holds, not how big it is. These sizes are estimates from the amount.'
+      : 'Open Food Facts has nothing with an amount for that. Try fewer words, or type what it holds instead.';
+});
+drawFound();
 
 // --- Panels: one at a time, opened from the dock, closed by Done, Escape or a touch on the picture ---
 

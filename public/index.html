@@ -30,6 +30,7 @@ try {
     <p id="say" role="status" hidden></p>
     <button id="update-ready" type="button" class="chip top-chip" hidden>New version. Tap to load it</button>
     <p id="grid-note" class="small"></p>
+    <p id="found-note" class="small" hidden></p>
   </header>
 
   <section id="panel-size" class="panel" aria-labelledby="size-h" hidden>
@@ -67,6 +68,17 @@ try {
     <div id="scenes" class="strip"></div>
     <div id="comparisons" class="strip" hidden></div>
     <p id="area-note" class="small"></p>
+  </section>
+
+  <section id="panel-find" class="panel" aria-labelledby="find-h" hidden>
+    <div class="panel-top"><h2 id="find-h">Find a product</h2><button type="button" class="quiet" data-close>Done</button></div>
+    <form id="find-form" role="search">
+      <input id="find" type="search" aria-label="Product name" placeholder="owala, fage yogurt" autocomplete="off" autocapitalize="off" enterkeyhint="search" maxlength="60">
+    </form>
+    <div id="find-here" class="founds"></div>
+    <button type="button" id="find-ask" class="quiet" hidden>Look in Open Food Facts</button>
+    <div id="find-online" class="founds"></div>
+    <p id="find-note" class="small"></p>
   </section>
 
   <section id="panel-things" class="panel" aria-labelledby="things-h" hidden>
