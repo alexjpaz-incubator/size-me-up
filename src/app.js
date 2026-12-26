@@ -315,6 +315,9 @@ function usePreset(preset) {
   state.item = { ...preset.item };
   state.preset = preset.id;
   state.holds = null;
+  // A bin is told in gallons; a cup picked after it goes back to fluid ounces.
+  if (preset.unit in VOLUME_UNITS) state.volumeUnit = preset.unit;
+  else if (state.volumeUnit === 'gal') state.volumeUnit = 'floz';
   // A preset can bring its own company: a sticker is shown with a bank card alone, right beside it.
   // What was there before comes back with the next preset that brings none.
   if (preset.with) {

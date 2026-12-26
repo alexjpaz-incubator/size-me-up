@@ -337,3 +337,17 @@ test('a sheet placed "inside" one flat thing lies on top of it', async () => {
   // A can is nothing to lie on: the two stay side by side.
   assert.notEqual(arrange(sticker, [can], 'inside').things[0].x, 0);
 });
+
+test('large things: gallons are read, and a bin holds about what its name says', async () => {
+  const { PRESETS, VOLUME_UNITS, cleanPresets, parseVolume, volume } = await import('../src/size.js');
+  const gal = VOLUME_UNITS.gal.cubicMeters;
+  assert.ok(Math.abs(parseVolume('22 gallons').cubicMeters / gal - 22) < 1e-9);
+  assert.equal(parseVolume('5gal').unit, 'gal');
+  for (const [id, holds] of [['bucket-5', 5], ['bin-22', 22], ['tote-27', 27]]) {
+    const preset = PRESETS.find((one) => one.id === id);
+    assert.ok(Math.abs(volume(preset.item) / gal / holds - 1) < 0.1, id);
+    assert.deepEqual(preset.with, ['bag']);
+  }
+  // A saved copy of the list keeps the gallons.
+  assert.equal(cleanPresets(PRESETS).find((one) => one.id === 'bin-22').unit, 'gal');
+});

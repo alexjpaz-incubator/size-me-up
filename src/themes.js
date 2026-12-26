@@ -258,6 +258,13 @@ export const SKINS = {
     { id: 'grid', name: 'Grid', body: [0xffffff, 0xffffff], pattern: 'grid' },
     { id: 'kraft', name: 'Kraft', body: [0xc9a57a, 0xd8b68c] },
   ],
+  bag: [
+    { id: 'green', name: 'Green', body: [0x2f5d50, 0x3f7a69] },
+    { id: 'black', name: 'Black', body: [0x23252b, 0x3a3d46] },
+    { id: 'navy', name: 'Navy', body: [0x27375f, 0x3c5290] },
+    { id: 'red', name: 'Red', body: [0x9c2f2f, 0xc24a4a] },
+    { id: 'silver', name: 'Silver', body: [0xb9bec6, 0xd5d9e0], metal: true },
+  ],
 };
 
 // The chosen skin of a thing, or its first when the choice is missing or no longer exists.

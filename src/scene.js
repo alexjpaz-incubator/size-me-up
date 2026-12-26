@@ -164,6 +164,38 @@ const BUILDERS = {
     sheet.position.y = 0.0002;
     return new THREE.Group().add(sheet);
   },
+  // A carry-on bag, 22 x 14 x 9 in with its wheels and grip: the size most airlines allow.
+  bag(skin) {
+    const group = new THREE.Group();
+    const shell = surface(skin, { roughness: 0.55 });
+    const trim = material([0x1c1d21, 0x2c2e35], { roughness: 0.6 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.356, 0.5, 0.229), shell);
+    body.position.y = 0.03 + 0.25;
+    group.add(body);
+    // Ribs down the front and back, so it reads as a hard case.
+    for (const x of [-0.11, 0, 0.11]) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.44, 0.235), shell);
+      rib.position.set(x, 0.03 + 0.25, 0);
+      group.add(rib);
+    }
+    for (const x of [-0.15, 0.15]) {
+      for (const z of [-0.085, 0.085]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.018, 20), trim);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(x, 0.02, z);
+        group.add(wheel);
+      }
+    }
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.012, 0.03), trim);
+    grip.position.y = 0.559 - 0.006;
+    group.add(grip);
+    for (const x of [-0.06, 0.06]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.024, 0.02), trim);
+      post.position.set(x, 0.53 + 0.011, 0);
+      group.add(post);
+    }
+    return group;
+  },
 };
 
 // Redraws a built thing in another style: clay (one matte color), glass (see-through) or lines (edges only).
