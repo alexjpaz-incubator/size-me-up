@@ -5,19 +5,24 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { UNITS, arrange, footprint, formatLength } from './size.js';
 
 const COLORS = {
-  light: { bg: 0xf6f4ef, grid: 0xd9d4c8, gridBold: 0xb5b0a4, item: 0x3b4cc0, edge: 0x1f2a7a },
-  dark: { bg: 0x161a18, grid: 0x2b332f, gridBold: 0x46504b, item: 0xa9b4ff, edge: 0xdfe3ff },
+  light: { bg: 0xf6f4ef, grid: 0xd9d4c8, gridBold: 0xb5b0a4, item: 0x3b4cc0, edge: 0x1f2a7a, glow: 0x000000, opacity: 0.55 },
+  dark: { bg: 0x0e1117, grid: 0x1f2633, gridBold: 0x364258, item: 0x7d8cff, edge: 0xd5dbff, glow: 0x1c2470, opacity: 0.5 },
 };
 
-const material = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...more });
+// A color given as [day, night] is picked by the theme; night ones are lighter so they stand off the dark floor.
+let night = false;
+const material = (color, more = {}) => new THREE.MeshStandardMaterial({
+  color: Array.isArray(color) ? color[night ? 1 : 0] : color, roughness: 0.7, ...more,
+});
+const SKIN = [0xcfc8bd, 0xe6d3bd];
 
 // Each builder returns a group that sits on y = 0, centered, at the size given in THINGS.
 const BUILDERS = {
   can() {
     const group = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.104, 40), material(0xc8372d, { roughness: 0.35, metalness: 0.4 }));
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.104, 40), material([0xc8372d, 0xf0503f], { roughness: 0.35, metalness: 0.3 }));
     body.position.y = 0.008 + 0.052;
-    const metal = material(0xc9ccd1, { roughness: 0.3, metalness: 0.8 });
+    const metal = material([0xc9ccd1, 0xdfe3ea], { roughness: 0.35, metalness: 0.6 });
     const top = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.033, 0.01, 40), metal);
     top.position.y = 0.117;
     const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.026, 0.008, 40), metal);
@@ -28,7 +33,7 @@ const BUILDERS = {
   // A right hand, palm down, fingers pointing away. Plain gray on purpose: it stands for anyone's hand.
   hand() {
     const group = new THREE.Group();
-    const skin = material(0xcfc8bd);
+    const skin = material(SKIN);
     const thick = 0.024;
     // The palm from above, with round corners, then given its thickness.
     const outline = new THREE.Shape();
@@ -72,7 +77,7 @@ const BUILDERS = {
   },
   card() {
     const group = new THREE.Group();
-    const card = new THREE.Mesh(new THREE.BoxGeometry(0.0856, 0.0008, 0.054), material(0x2f6f8f));
+    const card = new THREE.Mesh(new THREE.BoxGeometry(0.0856, 0.0008, 0.054), material([0x2f6f8f, 0x35b8c6]));
     card.position.y = 0.0004;
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.0002, 0.009), material(0xe3c46a, { metalness: 0.6, roughness: 0.3 }));
     stripe.position.set(-0.026, 0.0009, -0.004);
@@ -81,9 +86,9 @@ const BUILDERS = {
   },
   phone() {
     const group = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.008, 0.15), material(0x2a2d33, { roughness: 0.4 }));
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.008, 0.15), material([0x2a2d33, 0x5a6178], { roughness: 0.4 }));
     body.position.y = 0.004;
-    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.0004, 0.144), material(0x0c0d10, { roughness: 0.15 }));
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.0004, 0.144), material([0x0c0d10, 0x171a24], { roughness: 0.15 }));
     screen.position.y = 0.0082;
     group.add(body, screen);
     return group;
@@ -92,12 +97,12 @@ const BUILDERS = {
     const profile = [[0, 0], [0.085, 0], [0.095, 0.006], [0.1335, 0.025], [0.1335, 0.022], [0.092, 0.009], [0, 0.006]];
     const mesh = new THREE.Mesh(
       new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 64),
-      material(0xf2f0ea, { roughness: 0.3, side: THREE.DoubleSide }),
+      material([0xf2f0ea, 0xf6eef4], { roughness: 0.3, side: THREE.DoubleSide }),
     );
     return new THREE.Group().add(mesh);
   },
   paper() {
-    const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.2159, 0.0004, 0.2794), material(0xffffff, { roughness: 0.9 }));
+    const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.2159, 0.0004, 0.2794), material([0xffffff, 0xeef4ff], { roughness: 0.9 }));
     sheet.position.y = 0.0002;
     return new THREE.Group().add(sheet);
   },
@@ -108,7 +113,7 @@ const BUILDERS = {
 // so around a wide cylinder the hand opens out, as a real one does.
 function buildGrip(radius, height, scale) {
   const group = new THREE.Group();
-  const skin = material(0xcfc8bd);
+  const skin = material(SKIN);
   const around = Math.max(radius, 0.018);
   const breadth = 0.082 * scale;
   const thick = 0.022 * scale;
@@ -170,13 +175,15 @@ export function createScene(canvas, labelLayer) {
   const ground = new THREE.Group();
   scene.add(row, ground);
 
-  const dark = window.matchMedia('(prefers-color-scheme: dark)');
   let labels = [];
   let state = null;
   let inAR = false;
+  let lit = []; // the materials of the highlighted thing
+  let was = '';
+  let fading = 0;
   let insets = { right: 0, bottom: 0, top: 0 }; // parts of the picture that controls cover, in CSS pixels
 
-  const colors = () => (dark.matches ? COLORS.dark : COLORS.light);
+  const colors = () => (night ? COLORS.dark : COLORS.light);
 
   function clear(group) {
     group.traverse((node) => {
@@ -193,7 +200,7 @@ export function createScene(canvas, labelLayer) {
       ? new THREE.CylinderGeometry(w / 2, w / 2, h, 64)
       : new THREE.BoxGeometry(w, h, d);
     const group = new THREE.Group();
-    const solid = new THREE.Mesh(geometry, material(tint.item, { transparent: true, opacity: 0.55, depthWrite: false }));
+    const solid = new THREE.Mesh(geometry, material(tint.item, { transparent: true, opacity: tint.opacity, depthWrite: false, emissive: tint.glow }));
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 30), new THREE.LineBasicMaterial({ color: tint.edge }));
     solid.position.y = h / 2;
     edges.position.y = h / 2;
@@ -286,7 +293,8 @@ export function createScene(canvas, labelLayer) {
   // What to draw: { item, things (already sized), unit, placement, labels, refit }.
   // refit: false keeps the camera where it is, so a slider shows the item itself growing.
   function update(next) {
-    const { item, things, unit, placement = 'beside', labels: showLabels = true, refit = true } = next;
+    const { item, things, unit, placement = 'beside', labels: showLabels = true, refit = true, highlight = '' } = next;
+    lit = [];
     clear(row);
     clear(ground);
     const size = arrange(item, things, placement);
@@ -310,6 +318,23 @@ export function createScene(canvas, labelLayer) {
       }
       group.position.set(place.x, place.y, place.z);
       row.add(group);
+      if (thing.id === highlight) {
+        // Its own color, glowing, and a ring on the counter around it (around the item, when it is held).
+        const ink = new THREE.Color(thing.ink[night ? 1 : 0]);
+        group.traverse((node) => {
+          if (!node.material) return;
+          node.material.emissive = ink;
+          lit.push(node.material);
+        });
+        const held = place.pose === 'grip';
+        const reach = (held ? item.diameter / 2 + 0.035 * (thing.scale ?? 1) : Math.hypot(thing.w, thing.d) / 2) + 0.008;
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(reach, reach + 0.005, 64).rotateX(-Math.PI / 2),
+          new THREE.MeshBasicMaterial({ color: ink }),
+        );
+        ring.position.set(place.x, 0.0006, place.z);
+        row.add(ring);
+      }
       const beside = place.pose === 'flat' && placement !== 'inside';
       if (beside) list.push({ text: thing.name, kind: 'name', position: new THREE.Vector3(place.x, place.y + top, place.z) });
     });
@@ -319,7 +344,29 @@ export function createScene(canvas, labelLayer) {
     state = { ...next, size };
     if (refit && !inAR) fit(size);
     row.updateMatrixWorld(true);
+    glow(highlight && highlight !== was ? 1 : 0.4);
+    was = highlight;
     draw();
+  }
+
+  // A newly chosen thing flashes, then settles to a steady glow.
+  function glow(strength) {
+    cancelAnimationFrame(fading);
+    for (const one of lit) one.emissiveIntensity = strength;
+    if (strength <= 0.4 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const one of lit) one.emissiveIntensity = 0.4;
+      return;
+    }
+    fading = requestAnimationFrame(() => {
+      glow(Math.max(0.4, strength - 0.05));
+      draw();
+    });
+  }
+
+  function setNight(value) {
+    if (night === value) return;
+    night = value;
+    if (state) update({ ...state, refit: false });
   }
 
   function setInsets(next) {
@@ -329,7 +376,6 @@ export function createScene(canvas, labelLayer) {
   }
 
   new ResizeObserver(resize).observe(canvas);
-  dark.addEventListener('change', () => state && update({ ...state, refit: false }));
 
   // --- AR: put the row on a real surface, through the phone's camera. Needs WebXR (Chrome on Android). ---
 
@@ -410,5 +456,5 @@ export function createScene(canvas, labelLayer) {
     return session;
   }
 
-  return { update, setInsets, arSupported, startAR, draw };
+  return { update, setInsets, setNight, arSupported, startAR, draw };
 }

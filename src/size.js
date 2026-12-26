@@ -70,14 +70,15 @@ export const PRESETS = [
   { id: 'jar-quart', name: 'Quart jar', item: round(3.75, 7) },
 ];
 
+// `ink` is the color of its name in the words, by day and by night; its model lights up in the same color.
 // Things most people can picture. `flat` ones lie on the counter, so they are compared by length, not height.
 export const THINGS = [
-  { id: 'can', name: 'Soda can', a: 'a soda can', w: 0.066, d: 0.066, h: 0.122 },
-  { id: 'hand', name: 'Hand', a: 'a hand', w: 0.1, d: 0.189, h: 0.025, flat: true },
-  { id: 'card', name: 'Bank card', a: 'a bank card', w: 0.0856, d: 0.054, h: 0.0008, flat: true },
-  { id: 'phone', name: 'Phone', a: 'a phone', w: 0.072, d: 0.15, h: 0.008, flat: true },
-  { id: 'plate', name: 'Dinner plate', a: 'a dinner plate', w: 0.267, d: 0.267, h: 0.025, flat: true },
-  { id: 'paper', name: 'Letter paper', a: 'a sheet of letter paper', w: 0.2159, d: 0.2794, h: 0.0002, flat: true },
+  { id: 'can', name: 'Soda can', a: 'a soda can', w: 0.066, d: 0.066, h: 0.122, ink: ['#b3261e', '#ff8a7a'] },
+  { id: 'hand', name: 'Hand', a: 'a hand', w: 0.1, d: 0.189, h: 0.025, flat: true, ink: ['#8a5a2b', '#f0c594'] },
+  { id: 'card', name: 'Bank card', a: 'a bank card', w: 0.0856, d: 0.054, h: 0.0008, flat: true, ink: ['#136f84', '#5fd4e0'] },
+  { id: 'phone', name: 'Phone', a: 'a phone', w: 0.072, d: 0.15, h: 0.008, flat: true, ink: ['#5b45c9', '#c3b0ff'] },
+  { id: 'plate', name: 'Dinner plate', a: 'a dinner plate', w: 0.267, d: 0.267, h: 0.025, flat: true, ink: ['#7a4a6b', '#f3b6dc'] },
+  { id: 'paper', name: 'Letter paper', a: 'a sheet of letter paper', w: 0.2159, d: 0.2794, h: 0.0002, flat: true, ink: ['#2a6a3c', '#a5e3b0'] },
 ];
 
 export const HAND_LENGTH = 0.189; // an average adult hand, wrist crease to fingertip
@@ -123,16 +124,29 @@ export function ratioWords(ratio) {
 
 const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
 
-// "Half as tall as a soda can, and 3 times as wide."
-export function compare(item, thing) {
+// The same sentences in pieces, so the page can color them: { text, kind } where kind is 'thing' (the
+// thing's name, with its id), 'amount' ("3 times", "half", "about") or nothing for the plain words.
+export function compareParts(item, thing) {
   const size = footprint(item);
   const long = Math.max(size.w, size.d);
   const short = Math.min(size.w, size.d);
   const [first, second, firstWord, secondWord] = thing.flat
     ? [long / Math.max(thing.w, thing.d), short / Math.min(thing.w, thing.d), 'long', 'wide']
     : [size.h / thing.h, long / Math.max(thing.w, thing.d), 'tall', 'wide'];
-  return `${capitalize(ratioWords(first))} as ${firstWord} as ${thing.a}, and ${ratioWords(second)} as ${secondWord}.`;
+  return [
+    { text: capitalize(ratioWords(first)), kind: 'amount' },
+    { text: ` as ${firstWord} as ` },
+    { text: thing.a, kind: 'thing', id: thing.id },
+    { text: ', and ' },
+    { text: ratioWords(second), kind: 'amount' },
+    { text: ` as ${secondWord}.` },
+  ];
 }
+
+const join = (parts) => parts.map((part) => part.text).join('');
+
+// "Half as tall as a soda can, and 3 times as wide."
+export const compare = (item, thing) => join(compareParts(item, thing));
 
 // Reads what a person typed; null when it isn't a size.
 export function parseLength(text, unit) {
@@ -219,12 +233,16 @@ export function misfit(item, thing) {
   return fits ? '' : 'wide';
 }
 
-// "A soda can fits inside." or "A soda can is too tall to fit inside."
-export function fitWords(item, thing) {
+export function fitParts(item, thing) {
   const why = misfit(item, thing);
-  const name = capitalize(thing.a);
-  return why ? `${name} is too ${why} to fit inside.` : `${name} fits inside.`;
+  const name = { text: capitalize(thing.a), kind: 'thing', id: thing.id };
+  return why
+    ? [name, { text: ' is ' }, { text: `too ${why}`, kind: 'amount' }, { text: ' to fit inside.' }]
+    : [name, { text: ' ' }, { text: 'fits', kind: 'amount' }, { text: ' inside.' }];
 }
+
+// "A soda can fits inside." or "A soda can is too tall to fit inside."
+export const fitWords = (item, thing) => join(fitParts(item, thing));
 
 export const GRIP_MAX = 0.11; // the widest cylinder a hand is drawn wrapped around
 
@@ -268,12 +286,15 @@ export function arrange(item, things, placement = 'beside', gap = 0.03) {
   };
 }
 
-// The line under the picture for one thing.
-export function describe(item, thing, placement, pose) {
-  if (placement !== 'inside') return compare(item, thing);
-  if (thing.id !== 'hand') return fitWords(item, thing);
-  return pose === 'grip' ? `In a hand. ${compare(item, thing)}` : `On a palm. ${compare(item, thing)}`;
+// The line over the picture for one thing, in pieces.
+export function describeParts(item, thing, placement, pose) {
+  if (placement !== 'inside') return compareParts(item, thing);
+  if (thing.id !== 'hand') return fitParts(item, thing);
+  // "In a hand. …" would name the hand twice; the sentence's own "a hand" is the one to tap.
+  return [{ text: pose === 'grip' ? 'Held. ' : 'On the palm. ' }, ...compareParts(item, thing)];
 }
+
+export const describe = (item, thing, placement, pose) => join(describeParts(item, thing, placement, pose));
 
 // Slider ends for a length, in the unit's own numbers. They widen when the size is already past them.
 export function sliderRange(unit, meters) {

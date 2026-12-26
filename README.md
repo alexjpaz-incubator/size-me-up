@@ -18,6 +18,8 @@ The picture fills the screen and the controls float on it, upright or on its sid
   and the hand becomes yours.
 - **Show** turns the sizes on the picture and the words ("A third as tall as a soda can, and 3 times as
   wide.") on and off, and switches inches and centimeters.
+- In the words, each thing's name has its own color: tap it and its model lights up in that color, with a
+  ring around it. Amounts such as "3 times" are tinted. **Show** also switches between light and dark.
 - **On my counter** shows it all through the phone's camera, standing on a real surface at real size.
   This needs WebXR with hit testing: Chrome on an Android phone with ARCore. The button stays hidden
   where that is missing.
