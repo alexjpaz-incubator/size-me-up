@@ -174,3 +174,13 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 
 /* What the comparison or scene button just showed, said briefly over the picture. */
 #say { margin: 8px 0 0; width: fit-content; max-width: 100%; padding: 8px 14px; border-radius: 999px; background: var(--text); color: var(--bg); font-weight: 600; box-shadow: 0 2px 10px #0003; }
+
+/* Inches or centimeters, one tap, beside the title. */
+.seg.units { flex: none; margin-left: auto; pointer-events: auto; background: var(--glass); backdrop-filter: blur(14px); box-shadow: 0 1px 6px #0002; }
+.seg.units button { min-width: 44px; min-height: 38px; padding: 0 8px; }
+#top.solo .units { visibility: hidden; }
+
+/* Scenes, opened from the top, away from the controls under the thumb. */
+.top-chip { flex: none; margin-left: auto; pointer-events: auto; min-height: 44px; background: var(--glass); backdrop-filter: blur(14px); box-shadow: 0 1px 6px #0002; font-weight: 600; }
+.top-chip + .seg.units { margin-left: 0; }
+#top.solo .top-chip { visibility: hidden; }

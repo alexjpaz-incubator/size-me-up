@@ -495,10 +495,18 @@ export function createScene(canvas, labelLayer) {
         if (thing.scale) group.scale.setScalar(thing.scale);
       } else {
         group = thing.id === 'hand' ? buildHand(handModel, skinOf('hand', skins), night) : BUILDERS[thing.id](skinOf(thing.id, skins));
+        if (place.pose === 'palm') {
+          // Something rests on it: turned over about its length, palm up, so the nails face the counter.
+          const hand = group;
+          hand.rotation.z = Math.PI;
+          hand.position.y = thing.h / (thing.scale ?? 1);
+          group = new THREE.Group().add(hand);
+        }
         if (thing.scale) group.scale.setScalar(thing.scale);
       }
       restyle(group, style, thing.ink[night ? 1 : 0]);
-      group.position.set(place.x, place.y, place.z);
+      // Turned over, the palm's middle is on the other side of the hand's own middle.
+      group.position.set(place.pose === 'palm' ? -place.x : place.x, place.y, place.z);
       row.add(group);
       if (thing.id === highlight) {
         // Its own color, glowing, and a ring on the counter around it (around the item, when it is held).

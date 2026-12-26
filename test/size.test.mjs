@@ -324,3 +324,16 @@ test('comparisons and scenes name real things and can be told apart', async () =
   assert.match(pose('card-in-hand'), /^pinch/);
   assert.equal(pose('can-in-hand'), 'grip');
 });
+
+test('a sheet placed "inside" one flat thing lies on top of it', async () => {
+  const { PRESETS, arrange, describe, sizedThing, THINGS } = await import('../src/size.js');
+  const sticker = PRESETS.find((preset) => preset.id === 'sticker-2').item;
+  const paper = sizedThing(THINGS.find((thing) => thing.id === 'paper'));
+  const can = sizedThing(THINGS.find((thing) => thing.id === 'can'));
+  const on = arrange(sticker, [paper], 'inside');
+  assert.equal(on.item.x, on.things[0].x);
+  assert.ok(on.item.y >= paper.h && on.width === paper.w);
+  assert.match(describe(sticker, paper, 'inside', on.things[0].pose), /^Set on it\. /);
+  // A can is nothing to lie on: the two stay side by side.
+  assert.notEqual(arrange(sticker, [can], 'inside').things[0].x, 0);
+});
