@@ -73,6 +73,7 @@ test('hand skins keep the ids people already chose, and patterned ones have a sw
 });
 
 test('there is a family of pastel themes, and effects start at none', () => {
+  for (const id of ['sunset', 'dawn', 'dusk', 'twilight', 'ember', 'golden', 'aurora', 'lagoon', 'afterglow']) assert.equal(resolveTheme(id, false).night, true);
   for (const id of ['pastel', 'peach', 'mint', 'sky', 'lilac', 'butter', 'blush']) assert.equal(resolveTheme(id, true).id, id);
   assert.equal(EFFECTS[0].id, 'none');
   assert.equal(effectOf('stars').id, 'stars');

@@ -146,7 +146,9 @@ function show({ refit = true } = {}) {
   $('picture-remove').hidden = !picture;
   $('picture-undo').hidden = !removedPicture;
   $('open-size').textContent = isFlat(state.item) ? (picture ? 'Change picture' : 'Add a picture') : `Holds ${holds} ${VOLUME_UNITS[state.volumeUnit].label}`;
-  $('open-things').textContent = beside.length ? `Compare (${beside.length})` : 'Compare';
+  $('open-things').setAttribute('aria-label', beside.length ? `Compare, ${beside.length} chosen` : 'Compare');
+  $('things-count').textContent = beside.length;
+  $('things-count').hidden = !beside.length;
   $('hand-row').hidden = !state.things.includes('hand');
   $('pose-row').hidden = !state.things.includes('hand') || state.placement !== 'inside';
   const sheet = isFlat(state.item);
