@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Size Me Up</title>
+<meta name="description" content="See how big a box or a jar really is, next to things you know.">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161a18" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<main>
+  <header>
+    <h1>Size Me Up</h1>
+    <p id="offline" class="badge" hidden>Offline</p>
+  </header>
+
+  <section id="stage" aria-label="The item next to things you know">
+    <canvas id="view" aria-label="A 3D picture of the item. Drag to turn it, pinch to zoom."></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <p id="grid-note" class="small"></p>
+  </section>
+
+  <section aria-labelledby="compare-h">
+    <h2 id="compare-h" class="vh">How it compares</h2>
+    <ul id="compare"></ul>
+    <p id="compare-empty" class="small" hidden>Choose something below to compare it with.</p>
+  </section>
+
+  <section aria-labelledby="things-h">
+    <h2 id="things-h">Next to</h2>
+    <div id="things" class="chips"></div>
+    <label id="hand-row" class="field wide" hidden><span id="hand-label"></span>
+      <input id="hand" type="number" inputmode="decimal"></label>
+  </section>
+
+  <section aria-labelledby="item-h">
+    <h2 id="item-h">The item</h2>
+    <label class="field wide"><span>Start from</span>
+      <select id="preset"><option value="">My own size</option></select></label>
+    <div class="row">
+      <div class="seg" role="group" aria-label="Shape">
+        <button type="button" data-shape="box">Box</button>
+        <button type="button" data-shape="cylinder">Cylinder</button>
+      </div>
+      <div class="seg" role="group" aria-label="Units">
+        <button type="button" data-unit="in">in</button>
+        <button type="button" data-unit="cm">cm</button>
+      </div>
+    </div>
+    <div id="fields"></div>
+    <p id="holds" class="small"></p>
+    <p class="small">Sizes in the list are typical outside sizes. Check yours against the listing.</p>
+  </section>
+  <p id="ar-note" class="small" hidden>To see it on your counter through the camera, open this in Chrome on an Android phone.</p>
+</main>
+
+<footer>
+  <button id="ar" type="button" class="main" hidden>See it on your counter</button>
+</footer>
+
+<div id="ar-overlay" hidden>
+  <p id="ar-hint"></p>
+  <div class="ar-bar"><span id="ar-size"></span><button id="ar-done" type="button" class="main">Done</button></div>
+</div>
+<script type="module" src="app.js"></script>
+</body></html>

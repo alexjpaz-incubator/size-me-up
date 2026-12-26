@@ -1,0 +1,18 @@
+{
+  "name": "size-me-up",
+  "version": "0.1.0",
+  "private": true,
+  "description": "See how big a box or a jar really is, next to things you know.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "deploy": "node build.mjs && wrangler deploy",
+    "test": "node --test test/*.test.mjs && node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "0.188.0",
+    "wrangler": "^4.176.1"
+  }
+}

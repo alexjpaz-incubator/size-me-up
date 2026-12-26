@@ -1,0 +1,348 @@
+// Draws the item and the things beside it, at true scale: one unit is one meter. That is what lets the
+// same row stand on a real counter in AR.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { UNITS, footprint, formatLength, layout } from './size.js';
+
+const COLORS = {
+  light: { bg: 0xf6f4ef, grid: 0xd9d4c8, gridBold: 0xb5b0a4, item: 0x3b4cc0, edge: 0x1f2a7a },
+  dark: { bg: 0x161a18, grid: 0x2b332f, gridBold: 0x46504b, item: 0xa9b4ff, edge: 0xdfe3ff },
+};
+
+const material = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...more });
+
+// Each builder returns a group that sits on y = 0, centered, at the size given in THINGS.
+const BUILDERS = {
+  can() {
+    const group = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.104, 40), material(0xc8372d, { roughness: 0.35, metalness: 0.4 }));
+    body.position.y = 0.008 + 0.052;
+    const metal = material(0xc9ccd1, { roughness: 0.3, metalness: 0.8 });
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.033, 0.01, 40), metal);
+    top.position.y = 0.117;
+    const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.026, 0.008, 40), metal);
+    bottom.position.y = 0.004;
+    group.add(body, top, bottom);
+    return group;
+  },
+  // A right hand, palm down, fingers pointing away. Plain gray on purpose: it stands for anyone's hand.
+  hand() {
+    const group = new THREE.Group();
+    const skin = material(0xcfc8bd);
+    const thick = 0.024;
+    // The palm from above, with round corners, then given its thickness.
+    const outline = new THREE.Shape();
+    const [w, l, r] = [0.082, 0.105, 0.016];
+    outline.moveTo(-w / 2 + r, -l / 2);
+    outline.lineTo(w / 2 - r, -l / 2);
+    outline.quadraticCurveTo(w / 2, -l / 2, w / 2, -l / 2 + r);
+    outline.lineTo(w / 2, l / 2 - r);
+    outline.quadraticCurveTo(w / 2, l / 2, w / 2 - r, l / 2);
+    outline.lineTo(-w / 2 + r, l / 2);
+    outline.quadraticCurveTo(-w / 2, l / 2, -w / 2, l / 2 - r);
+    outline.lineTo(-w / 2, -l / 2 + r);
+    outline.quadraticCurveTo(-w / 2, -l / 2, -w / 2 + r, -l / 2);
+    const palm = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(outline, { depth: thick - 0.01, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.005, bevelSegments: 4 }),
+      skin,
+    );
+    palm.rotation.x = -Math.PI / 2;
+    palm.position.set(0.009, 0.005, 0.042);
+    group.add(palm);
+    const finger = (length, x, z, angle = 0, radius = 0.0095) => {
+      const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length - radius * 2, 6, 14), skin);
+      mesh.rotation.set(Math.PI / 2, 0, 0);
+      mesh.scale.z = 0.02 / (radius * 2); // flatter than it is wide (z is up after the turn)
+      const holder = new THREE.Group();
+      mesh.position.z = -length / 2;
+      holder.add(mesh);
+      holder.position.set(x, 0.011, z);
+      holder.rotation.y = angle;
+      group.add(holder);
+    };
+    finger(0.072, -0.021, -0.008);
+    finger(0.084, -0.001, -0.008);
+    finger(0.076, 0.019, -0.008);
+    finger(0.06, 0.039, -0.006);
+    finger(0.07, -0.026, 0.07, 0.7, 0.011); // thumb
+    group.position.z = 0.0025;
+    const wrap = new THREE.Group();
+    wrap.add(group);
+    return wrap;
+  },
+  card() {
+    const group = new THREE.Group();
+    const card = new THREE.Mesh(new THREE.BoxGeometry(0.0856, 0.0008, 0.054), material(0x2f6f8f));
+    card.position.y = 0.0004;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.0002, 0.009), material(0xe3c46a, { metalness: 0.6, roughness: 0.3 }));
+    stripe.position.set(-0.026, 0.0009, -0.004);
+    group.add(card, stripe);
+    return group;
+  },
+  phone() {
+    const group = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.008, 0.15), material(0x2a2d33, { roughness: 0.4 }));
+    body.position.y = 0.004;
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.0004, 0.144), material(0x0c0d10, { roughness: 0.15 }));
+    screen.position.y = 0.0082;
+    group.add(body, screen);
+    return group;
+  },
+  plate() {
+    const profile = [[0, 0], [0.085, 0], [0.095, 0.006], [0.1335, 0.025], [0.1335, 0.022], [0.092, 0.009], [0, 0.006]];
+    const mesh = new THREE.Mesh(
+      new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 64),
+      material(0xf2f0ea, { roughness: 0.3, side: THREE.DoubleSide }),
+    );
+    return new THREE.Group().add(mesh);
+  },
+  paper() {
+    const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.2159, 0.0004, 0.2794), material(0xffffff, { roughness: 0.9 }));
+    sheet.position.y = 0.0002;
+    return new THREE.Group().add(sheet);
+  },
+};
+
+export function createScene(canvas, labelLayer) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.xr.enabled = true;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.005, 50);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a80, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(0.4, 1, 0.6);
+  scene.add(sun);
+
+  const controls = new OrbitControls(camera, canvas);
+  controls.enablePan = false;
+  controls.maxPolarAngle = Math.PI / 2 - 0.02; // never look up from under the counter
+  controls.addEventListener('change', () => draw());
+
+  const row = new THREE.Group(); // the item and the things; in AR this is what gets placed
+  const ground = new THREE.Group();
+  scene.add(row, ground);
+
+  const dark = window.matchMedia('(prefers-color-scheme: dark)');
+  let labels = [];
+  let state = null;
+  let fitted = '';
+  let inAR = false;
+
+  const colors = () => (dark.matches ? COLORS.dark : COLORS.light);
+
+  function clear(group) {
+    group.traverse((node) => {
+      node.geometry?.dispose();
+      node.material?.dispose();
+    });
+    group.clear();
+  }
+
+  function buildItem(item, unit) {
+    const { w, d, h } = footprint(item);
+    const tint = colors();
+    const geometry = item.shape === 'cylinder'
+      ? new THREE.CylinderGeometry(w / 2, w / 2, h, 64)
+      : new THREE.BoxGeometry(w, h, d);
+    const group = new THREE.Group();
+    const solid = new THREE.Mesh(geometry, material(tint.item, { transparent: true, opacity: 0.55, depthWrite: false }));
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 30), new THREE.LineBasicMaterial({ color: tint.edge }));
+    solid.position.y = h / 2;
+    edges.position.y = h / 2;
+    group.add(solid, edges);
+    const size = (meters) => formatLength(meters, unit);
+    const marks = item.shape === 'cylinder'
+      ? [[`Across ${size(w)}`, 0, h, 0], [`H ${size(h)}`, -w / 2, h / 2, 0]]
+      : [[`L ${size(w)}`, 0, 0, d / 2], [`W ${size(d)}`, -w / 2, h, 0], [`H ${size(h)}`, -w / 2, h / 2, d / 2]];
+    return { group, marks };
+  }
+
+  function buildGround(size, unit) {
+    const { grid: step, gridBold } = UNITS[unit];
+    const tint = colors();
+    const half = (length) => Math.ceil((length / 2 + step * 2) / step);
+    const nx = half(size.width);
+    const nz = half(size.depth);
+    const thin = [];
+    const bold = [];
+    for (let i = -nx; i <= nx; i += 1) (i % gridBold ? thin : bold).push(i * step, 0, -nz * step, i * step, 0, nz * step);
+    for (let i = -nz; i <= nz; i += 1) (i % gridBold ? thin : bold).push(-nx * step, 0, i * step, nx * step, 0, i * step);
+    const lines = (points, color) => {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+      return new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color }));
+    };
+    ground.add(lines(thin, tint.grid), lines(bold, tint.gridBold));
+  }
+
+  // Far enough back that the whole row fits, whichever way the phone is held.
+  function fit(size) {
+    const radius = Math.hypot(size.width, size.height, size.depth) / 2;
+    const vertical = THREE.MathUtils.degToRad(camera.fov) / 2;
+    const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
+    const distance = (radius / Math.sin(Math.min(vertical, horizontal))) * 1.08;
+    const target = new THREE.Vector3(0, size.height / 2, 0);
+    const from = new THREE.Vector3(0.45, 0.95, 1).normalize().multiplyScalar(distance);
+    camera.position.copy(target).add(from);
+    controls.target.copy(target);
+    controls.minDistance = distance * 0.3;
+    controls.maxDistance = distance * 3;
+    controls.update();
+  }
+
+  function setLabels(list) {
+    labelLayer.replaceChildren();
+    labels = list.map(({ text, position, kind }) => {
+      const element = document.createElement('span');
+      element.className = `label ${kind}`;
+      element.textContent = text;
+      labelLayer.append(element);
+      return { element, position };
+    });
+  }
+
+  function placeLabels() {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    const point = new THREE.Vector3();
+    for (const { element, position } of labels) {
+      point.copy(position).applyMatrix4(row.matrixWorld).project(camera);
+      element.hidden = inAR || point.z > 1;
+      element.style.transform = `translate(-50%, -50%) translate(${((point.x + 1) / 2) * width}px, ${((1 - point.y) / 2) * height}px)`;
+    }
+  }
+
+  function draw() {
+    if (inAR) return; // the AR loop draws
+    renderer.render(scene, camera);
+    placeLabels();
+  }
+
+  function resize() {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height || inAR) return;
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    if (state) fit(state.size);
+    draw();
+  }
+
+  // item, the things beside it (already sized), and the unit for the labels and the grid.
+  function update(item, things, unit) {
+    clear(row);
+    clear(ground);
+    const size = layout(item, things);
+    const list = [];
+    const built = buildItem(item, unit);
+    built.group.position.x = size.xs[0];
+    row.add(built.group);
+    for (const [text, x, y, z] of built.marks) {
+      list.push({ text, kind: 'size', position: new THREE.Vector3(size.xs[0] + x, y, z) });
+    }
+    things.forEach((thing, index) => {
+      const group = BUILDERS[thing.id]();
+      if (thing.scale) group.scale.setScalar(thing.scale);
+      group.position.x = size.xs[index + 1];
+      row.add(group);
+      list.push({ text: thing.name, kind: 'name', position: new THREE.Vector3(size.xs[index + 1], thing.h, 0) });
+    });
+    if (!inAR) buildGround(size, unit);
+    scene.background = inAR ? null : new THREE.Color(colors().bg);
+    setLabels(list);
+    state = { item, things, unit, size };
+    // Keep the angle the person chose unless the row itself changed size.
+    const key = [size.width, size.height, size.depth].map((n) => n.toFixed(4)).join();
+    if (key !== fitted && !inAR) fit(size);
+    fitted = key;
+    row.updateMatrixWorld(true);
+    draw();
+  }
+
+  new ResizeObserver(resize).observe(canvas);
+  dark.addEventListener('change', () => state && update(state.item, state.things, state.unit));
+
+  // --- AR: put the row on a real surface, through the phone's camera. Needs WebXR (Chrome on Android). ---
+
+  async function arSupported() {
+    try {
+      return Boolean(await navigator.xr?.isSessionSupported('immersive-ar'));
+    } catch {
+      return false;
+    }
+  }
+
+  // overlay: the element shown on top of the camera. onPlaced(true|false), onEnd() tell the page what to show.
+  async function startAR(overlay, { onPlaced, onEnd }) {
+    const session = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures: ['hit-test'],
+      optionalFeatures: ['dom-overlay'],
+      domOverlay: { root: overlay },
+    });
+    inAR = true;
+    const saved = { position: camera.position.clone(), quaternion: camera.quaternion.clone() };
+    ground.visible = false;
+    row.visible = false;
+    scene.background = null;
+    placeLabels();
+
+    const reticle = new THREE.Mesh(
+      new THREE.RingGeometry(0.045, 0.055, 40).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x5ee08a }),
+    );
+    reticle.matrixAutoUpdate = false;
+    reticle.visible = false;
+    scene.add(reticle);
+
+    renderer.xr.setReferenceSpaceType('local');
+    await renderer.xr.setSession(session);
+    const viewer = await session.requestReferenceSpace('viewer');
+    const hits = await session.requestHitTestSource({ space: viewer });
+
+    const place = () => {
+      if (!reticle.visible) return;
+      reticle.matrix.decompose(row.position, row.quaternion, new THREE.Vector3());
+      // Turn the row to face the person, keeping it flat on the surface.
+      const eye = renderer.xr.getCamera().getWorldPosition(new THREE.Vector3());
+      row.rotation.set(0, Math.atan2(eye.x - row.position.x, eye.z - row.position.z), 0);
+      row.visible = true;
+      onPlaced(true);
+    };
+    session.addEventListener('select', place);
+
+    session.addEventListener('end', () => {
+      inAR = false;
+      hits.cancel?.();
+      renderer.setAnimationLoop(null);
+      scene.remove(reticle);
+      reticle.geometry.dispose();
+      reticle.material.dispose();
+      row.position.set(0, 0, 0);
+      row.rotation.set(0, 0, 0);
+      row.visible = true;
+      ground.visible = true;
+      camera.position.copy(saved.position);
+      camera.quaternion.copy(saved.quaternion);
+      onEnd();
+      if (state) update(state.item, state.things, state.unit);
+      resize();
+    });
+
+    renderer.setAnimationLoop((time, frame) => {
+      if (frame) {
+        const hit = frame.getHitTestResults(hits)[0];
+        const pose = hit?.getPose(renderer.xr.getReferenceSpace());
+        reticle.visible = Boolean(pose);
+        if (pose) reticle.matrix.fromArray(pose.transform.matrix);
+      }
+      renderer.render(scene, camera);
+    });
+    onPlaced(false);
+    return session;
+  }
+
+  return { update, arSupported, startAR, draw };
+}
