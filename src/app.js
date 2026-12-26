@@ -1,5 +1,5 @@
 import { createScene } from './scene.js';
-import { SKINS, STYLES, THEMES, resolveTheme, skinOf } from './themes.js';
+import { HAND_MODELS, SKINS, STYLES, THEMES, handModelOf, resolveTheme, skinOf } from './themes.js';
 import {
   HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, cleanPresets, describeParts, formatLength, formatSize,
   fromMeters, fromVolume, suggestName,
@@ -33,6 +33,7 @@ const initial = {
   theme: 'auto', // a theme's id from themes.js
   style: 'real', // how the things are drawn: a style's id from themes.js
   skins: {}, // thing id to skin id, for the ones the person changed
+  handModel: HAND_MODELS[0].id, // the hand's shape: an id from themes.js
   handPose: 'auto', // or 'grip', 'palm': how the hand holds the item when things are inside
   presets: null, // the person's own list of common sizes; null means the built-in one
 };
@@ -89,7 +90,7 @@ function show({ refit = true } = {}) {
   const beside = things();
   if (!state.things.includes(highlight)) highlight = '';
   scene.update({ item: state.item, things: beside, unit: state.unit, placement: state.placement, handPose: state.handPose, labels: state.labels, refit, highlight,
-    skins: state.skins, style: state.style });
+    skins: state.skins, style: state.style, handModel: state.handModel });
   const poses = arrange(state.item, beside, state.placement, state.handPose).things;
   $('compare').replaceChildren(...(state.words ? beside : []).map((thing, index) => {
     const line = document.createElement('li');
@@ -204,6 +205,7 @@ function drawControls() {
   pressed('[data-pose]', 'pose', state.handPose);
   pressed('[data-theme-choice]', 'themeChoice', THEMES.some((one) => one.id === state.theme) ? state.theme : 'auto');
   pressed('[data-style]', 'style', state.style);
+  pressed('[data-hand-model]', 'handModel', handModelOf(state.handModel).id);
   for (const button of all('[data-skin]')) {
     button.setAttribute('aria-pressed', String(skinOf(button.dataset.skinOf, state.skins).id === button.dataset.skin));
   }
@@ -405,7 +407,7 @@ $('skins').append(...THINGS.map((thing) => {
     const button = chip(skin.name, { skin: skin.id, skinOf: thing.id });
     const dot = document.createElement('i');
     dot.className = 'dot';
-    dot.style.background = skin.pattern ? 'repeating-linear-gradient(45deg, #fff 0 3px, #8fb4e8 3px 6px)' : hex(skin.body[0]);
+    dot.style.background = skin.dot ?? (skin.pattern ? 'repeating-linear-gradient(45deg, #fff 0 3px, #8fb4e8 3px 6px)' : hex(skin.body[0]));
     button.prepend(dot);
     button.addEventListener('click', () => {
       state.skins = { ...state.skins, [thing.id]: skin.id };
@@ -417,6 +419,25 @@ $('skins').append(...THINGS.map((thing) => {
     return button;
   }));
   row.append(name, strip);
+  if (thing.id === 'hand') {
+    // The hand also comes in shapes; any skin goes on any shape.
+    const shapes = document.createElement('div');
+    shapes.className = 'strip';
+    shapes.setAttribute('role', 'group');
+    shapes.setAttribute('aria-label', 'Hand shape');
+    shapes.append(...HAND_MODELS.map((model) => {
+      const button = chip(model.name, { handModel: model.id });
+      button.addEventListener('click', () => {
+        state.handModel = model.id;
+        if (!state.things.includes('hand')) state.things = [...state.things, 'hand'];
+        drawControls();
+        show({ refit: true });
+      });
+      return button;
+    }));
+    name.textContent = 'Hand shape';
+    row.replaceChildren(name, shapes, Object.assign(document.createElement('span'), { textContent: 'Hand skin' }), strip);
+  }
   return row;
 }));
 
