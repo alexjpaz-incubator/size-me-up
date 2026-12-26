@@ -650,7 +650,9 @@ $('keep').addEventListener('change', () => {
 });
 
 $('hand').addEventListener('input', () => {
-  const meters = parseLength($('hand').value, state.unit);
+  // "20 cm" or "7.9 in" is read in the unit it names, whatever the switch says.
+  const [, number, word] = /^(.*?)\s*(cm|in|inch|inches|")?\s*$/i.exec($('hand').value);
+  const meters = parseLength(number, !word ? state.unit : word.toLowerCase() === 'cm' ? 'cm' : 'in');
   const fine = meters !== null && meters >= 0.1 && meters <= 0.3;
   $('hand').setAttribute('aria-invalid', String(!fine));
   if (!fine) return;
