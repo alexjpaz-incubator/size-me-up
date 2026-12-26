@@ -3,24 +3,77 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { UNITS, arrange, footprint, formatLength } from './size.js';
+import { resolveTheme, skinOf } from './themes.js';
 
-const COLORS = {
-  light: { bg: 0xf6f4ef, grid: 0xd9d4c8, gridBold: 0xb5b0a4, item: 0x3b4cc0, edge: 0x1f2a7a, glow: 0x000000, opacity: 0.55 },
-  dark: { bg: 0x0e1117, grid: 0x1f2633, gridBold: 0x364258, item: 0x7d8cff, edge: 0xd5dbff, glow: 0x1c2470, opacity: 0.5 },
-};
-
-// A color given as [day, night] is picked by the theme; night ones are lighter so they stand off the dark floor.
+// The picture's colors come from the theme (themes.js); `night` picks the lighter of a [day, night] pair.
+let palette = resolveTheme('light').scene;
 let night = false;
-const material = (color, more = {}) => new THREE.MeshStandardMaterial({
-  color: Array.isArray(color) ? color[night ? 1 : 0] : color, roughness: 0.7, ...more,
+const pick = (color) => (Array.isArray(color) ? color[night ? 1 : 0] : color);
+const material = (color, more = {}) => new THREE.MeshStandardMaterial({ color: pick(color), roughness: 0.7, ...more });
+// A skin's main surface: shiny when it says metal, as rough as it says, patterned when it names a pattern.
+const surface = (skin, more = {}) => material(skin.body, {
+  ...(skin.metal ? { metalness: 0.7, roughness: 0.3 } : {}),
+  ...(skin.rough ? { roughness: skin.rough } : {}),
+  ...more,
 });
-const SKIN = [0xcfc8bd, 0xe6d3bd];
+
+// Patterns are drawn once on a small canvas and wrapped onto the model.
+const drawn = new Map();
+function pattern(name) {
+  if (drawn.has(name)) return drawn.get(name);
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = name === 'stripes' ? [256, 128] : [256, 320];
+  const pen = canvas.getContext('2d');
+  const { width, height } = canvas;
+  pen.fillStyle = '#ffffff';
+  pen.fillRect(0, 0, width, height);
+  if (name === 'stripes') {
+    // Slanted bands around a can.
+    ['#e23d6d', '#ffb22e', '#2aa5a0'].forEach((color, index) => {
+      pen.fillStyle = color;
+      for (let x = -height + index * 28; x < width + height; x += 84) {
+        pen.beginPath();
+        pen.moveTo(x, height); pen.lineTo(x + 20, height); pen.lineTo(x + 20 + height, 0); pen.lineTo(x + height, 0);
+        pen.fill();
+      }
+    });
+  } else if (name === 'lined' || name === 'grid') {
+    pen.strokeStyle = '#8fb4e8';
+    pen.lineWidth = 1.5;
+    for (let y = 40; y < height; y += name === 'grid' ? 16 : 14) { pen.beginPath(); pen.moveTo(0, y); pen.lineTo(width, y); pen.stroke(); }
+    if (name === 'grid') for (let x = 16; x < width; x += 16) { pen.beginPath(); pen.moveTo(x, 0); pen.lineTo(x, height); pen.stroke(); }
+    if (name === 'lined') { pen.strokeStyle = '#e88f8f'; pen.beginPath(); pen.moveTo(34, 0); pen.lineTo(34, height); pen.stroke(); }
+  } else if (name === 'apps') {
+    // A home screen: a soft sky and rows of rounded squares. No real app's icon.
+    const sky = pen.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, '#4e6bff'); sky.addColorStop(1, '#c04be0');
+    pen.fillStyle = sky;
+    pen.fillRect(0, 0, width, height);
+    const tiles = ['#ffd45e', '#5ee08a', '#ff7a6b', '#7fd3ff', '#ffffff', '#ffb0e0'];
+    for (let rowAt = 0; rowAt < 4; rowAt += 1) {
+      for (let column = 0; column < 4; column += 1) {
+        pen.fillStyle = tiles[(rowAt * 3 + column) % tiles.length];
+        pen.beginPath();
+        pen.roundRect(22 + column * 56, 40 + rowAt * 62, 40, 40, 10);
+        pen.fill();
+      }
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.userData.shared = true; // kept between redraws: clear() must not throw it away
+  drawn.set(name, texture);
+  return texture;
+}
 
 // Each builder returns a group that sits on y = 0, centered, at the size given in THINGS.
 const BUILDERS = {
-  can() {
+  can(skin) {
     const group = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.104, 40), material([0xc8372d, 0xf0503f], { roughness: 0.35, metalness: 0.3 }));
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.033, 0.033, 0.104, 40),
+      surface(skin, { roughness: 0.35, metalness: skin.metal ? 0.7 : 0.3, ...(skin.pattern ? { map: pattern(skin.pattern) } : {}) }),
+    );
     body.position.y = 0.008 + 0.052;
     const metal = material([0xc9ccd1, 0xdfe3ea], { roughness: 0.35, metalness: 0.6 });
     const top = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.033, 0.01, 40), metal);
@@ -31,9 +84,9 @@ const BUILDERS = {
     return group;
   },
   // A right hand, palm down, fingers pointing away. Plain gray on purpose: it stands for anyone's hand.
-  hand() {
+  hand(look) {
     const group = new THREE.Group();
-    const skin = material(SKIN);
+    const skin = surface(look);
     const thick = 0.024;
     // The palm from above, with round corners, then given its thickness.
     const outline = new THREE.Shape();
@@ -75,45 +128,79 @@ const BUILDERS = {
     wrap.add(group);
     return wrap;
   },
-  card() {
+  card(skin) {
     const group = new THREE.Group();
-    const card = new THREE.Mesh(new THREE.BoxGeometry(0.0856, 0.0008, 0.054), material([0x2f6f8f, 0x35b8c6]));
+    const card = new THREE.Mesh(new THREE.BoxGeometry(0.0856, 0.0008, 0.054), surface(skin));
     card.position.y = 0.0004;
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.0002, 0.009), material(0xe3c46a, { metalness: 0.6, roughness: 0.3 }));
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.0002, 0.009), material(skin.id === 'gold' ? 0xf4f1e6 : 0xe3c46a, { metalness: 0.6, roughness: 0.3 }));
     stripe.position.set(-0.026, 0.0009, -0.004);
     group.add(card, stripe);
     return group;
   },
-  phone() {
+  phone(skin) {
     const group = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.008, 0.15), material([0x2a2d33, 0x5a6178], { roughness: 0.4 }));
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.008, 0.15), surface(skin, { roughness: 0.4 }));
     body.position.y = 0.004;
-    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.0004, 0.144), material([0x0c0d10, 0x171a24], { roughness: 0.15 }));
+    // Only the face that looks up carries the picture; the thin sides stay dark.
+    const glass = material(skin.screen, { roughness: 0.15, ...(skin.pattern ? { map: pattern(skin.pattern), emissive: 0x222222 } : {}) });
+    const side = material(0x0c0d10);
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.0004, 0.144), [side, side, glass, side, side, side]);
     screen.position.y = 0.0082;
     group.add(body, screen);
     return group;
   },
-  plate() {
+  plate(skin) {
     const profile = [[0, 0], [0.085, 0], [0.095, 0.006], [0.1335, 0.025], [0.1335, 0.022], [0.092, 0.009], [0, 0.006]];
-    const mesh = new THREE.Mesh(
+    const group = new THREE.Group();
+    group.add(new THREE.Mesh(
       new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 64),
-      material([0xf2f0ea, 0xf6eef4], { roughness: 0.3, side: THREE.DoubleSide }),
-    );
-    return new THREE.Group().add(mesh);
+      surface(skin, { roughness: skin.rough ?? 0.3, side: THREE.DoubleSide }),
+    ));
+    if (skin.rim) {
+      // A painted band just inside the edge, following the slope of the rim.
+      const band = [[0.118, 0.0195], [0.129, 0.0245]];
+      group.add(new THREE.Mesh(
+        new THREE.LatheGeometry(band.map(([x, y]) => new THREE.Vector2(x, y + 0.0004)), 64),
+        material(skin.rim, { roughness: 0.3, side: THREE.DoubleSide }),
+      ));
+    }
+    return group;
   },
-  paper() {
-    const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.2159, 0.0004, 0.2794), material([0xffffff, 0xeef4ff], { roughness: 0.9 }));
+  paper(skin) {
+    const top = surface(skin, { roughness: 0.9, ...(skin.pattern ? { map: pattern(skin.pattern) } : {}) });
+    const edge = surface(skin, { roughness: 0.9 });
+    const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.2159, 0.0004, 0.2794), [edge, edge, top, edge, edge, edge]);
     sheet.position.y = 0.0002;
     return new THREE.Group().add(sheet);
   },
 };
 
+// Redraws a built thing in another style: clay (one matte color), glass (see-through) or lines (edges only).
+function restyle(group, style, ink) {
+  if (style === 'real') return;
+  const color = new THREE.Color(ink);
+  const meshes = [];
+  group.traverse((node) => node.isMesh && meshes.push(node));
+  for (const mesh of meshes) {
+    for (const old of [mesh.material].flat()) old.dispose();
+    if (style === 'lines') {
+      const lines = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 25), new THREE.LineBasicMaterial({ color }));
+      mesh.add(lines);
+      mesh.material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.08, depthWrite: false });
+    } else if (style === 'glass') {
+      mesh.material = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.4, roughness: 0.15, depthWrite: false, side: THREE.DoubleSide });
+    } else {
+      mesh.material = new THREE.MeshStandardMaterial({ color: color.clone().lerp(new THREE.Color(night ? 0xffffff : 0xf2ede4), 0.55), roughness: 1 });
+    }
+  }
+}
+
 // A hand wrapped around an upright cylinder of this radius: the palm against its side, the fingers going
 // one way around and the thumb the other. Built from short straight pieces that each lie against the side,
 // so around a wide cylinder the hand opens out, as a real one does.
-function buildGrip(radius, height, scale) {
+function buildGrip(radius, height, scale, look) {
   const group = new THREE.Group();
-  const skin = material(SKIN);
+  const skin = surface(look);
   const around = Math.max(radius, 0.018);
   const breadth = 0.082 * scale;
   const thick = 0.022 * scale;
@@ -183,12 +270,12 @@ export function createScene(canvas, labelLayer) {
   let fading = 0;
   let insets = { right: 0, bottom: 0, top: 0 }; // parts of the picture that controls cover, in CSS pixels
 
-  const colors = () => (night ? COLORS.dark : COLORS.light);
+  const colors = () => palette;
 
   function clear(group) {
     group.traverse((node) => {
       node.geometry?.dispose();
-      node.material?.dispose();
+      for (const one of [node.material].flat()) one?.dispose(); // shared pattern textures are kept
     });
     group.clear();
   }
@@ -294,6 +381,7 @@ export function createScene(canvas, labelLayer) {
   // refit: false keeps the camera where it is, so a slider shows the item itself growing.
   function update(next) {
     const { item, things, unit, placement = 'beside', handPose = 'auto', labels: showLabels = true, refit = true, highlight = '' } = next;
+    const { skins = {}, style = 'real' } = next;
     lit = [];
     clear(row);
     clear(ground);
@@ -310,21 +398,24 @@ export function createScene(canvas, labelLayer) {
       let group;
       let top = thing.h;
       if (place.pose === 'grip') {
-        group = buildGrip(item.diameter / 2, item.height, thing.scale ?? 1);
+        group = buildGrip(item.diameter / 2, item.height, thing.scale ?? 1, skinOf('hand', skins));
         top = Math.max(item.height, 0.09 * (thing.scale ?? 1));
       } else {
-        group = BUILDERS[thing.id]();
+        group = BUILDERS[thing.id](skinOf(thing.id, skins));
         if (thing.scale) group.scale.setScalar(thing.scale);
       }
+      restyle(group, style, thing.ink[night ? 1 : 0]);
       group.position.set(place.x, place.y, place.z);
       row.add(group);
       if (thing.id === highlight) {
         // Its own color, glowing, and a ring on the counter around it (around the item, when it is held).
         const ink = new THREE.Color(thing.ink[night ? 1 : 0]);
         group.traverse((node) => {
-          if (!node.material) return;
-          node.material.emissive = ink;
-          lit.push(node.material);
+          for (const one of [node.material].flat()) {
+            if (!one?.emissive) continue; // lines have no glow of their own; the ring marks them
+            one.emissive = ink;
+            lit.push(one);
+          }
         });
         const held = place.pose === 'grip';
         const reach = (held ? item.diameter / 2 + 0.035 * (thing.scale ?? 1) : Math.hypot(thing.w, thing.d) / 2) + 0.008;
@@ -363,9 +454,11 @@ export function createScene(canvas, labelLayer) {
     });
   }
 
-  function setNight(value) {
-    if (night === value) return;
-    night = value;
+  // theme: one from themes.js, already settled (never Auto).
+  function setTheme(theme) {
+    if (palette === theme.scene && night === theme.night) return;
+    palette = theme.scene;
+    night = theme.night;
     if (state) update({ ...state, refit: false });
   }
 
@@ -456,5 +549,5 @@ export function createScene(canvas, labelLayer) {
     return session;
   }
 
-  return { update, setInsets, setNight, arSupported, startAR, draw };
+  return { update, setInsets, setTheme, arSupported, startAR, draw };
 }

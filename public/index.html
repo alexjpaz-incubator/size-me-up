@@ -5,11 +5,12 @@
 <meta name="description" content="See how big a box or a jar really is, next to things you know.">
 <meta name="theme-color" content="#f6f4ef">
 <script>
-// Before the first paint, so a dark screen never flashes white.
+// Before the first paint, so a dark or themed screen never flashes white.
 try {
-  const theme = JSON.parse(localStorage.getItem('size-me-up'))?.theme ?? 'auto';
-  const night = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.dataset.theme = night ? 'dark' : 'light';
+  const paint = JSON.parse(localStorage.getItem('size-me-up-paint'));
+  const root = document.documentElement;
+  root.dataset.theme = (paint ? paint.night : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  for (const key in paint?.css ?? {}) root.style.setProperty('--' + key, paint.css[key]);
 } catch { /* storage is off: the page follows the phone */ }
 </script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -63,7 +64,7 @@ try {
   </section>
 
   <section id="panel-view" class="panel" aria-labelledby="view-h" hidden>
-    <div class="panel-top"><h2 id="view-h">Show</h2><button type="button" class="quiet" data-close>Done</button></div>
+    <div class="panel-top"><h2 id="view-h">Settings</h2><button type="button" class="quiet" data-close>Done</button></div>
     <label class="switch"><input id="show-labels" type="checkbox"><span>Sizes on the picture</span></label>
     <label class="switch"><input id="show-compare" type="checkbox"><span>How it compares, in words</span></label>
     <h3>Units</h3>
@@ -71,12 +72,12 @@ try {
       <button type="button" data-unit="in">Inches</button>
       <button type="button" data-unit="cm">Centimeters</button>
     </div>
-    <h3>Colors</h3>
-    <div class="seg" role="group" aria-label="Colors">
-      <button type="button" data-theme-choice="auto">Auto</button>
-      <button type="button" data-theme-choice="light">Light</button>
-      <button type="button" data-theme-choice="dark">Dark</button>
-    </div>
+    <h3>Theme</h3>
+    <div id="themes" class="chips" role="group" aria-label="Theme"></div>
+    <h3>How the things are drawn</h3>
+    <div id="styles" class="seg" role="group" aria-label="How the things are drawn"></div>
+    <h3>Skins</h3>
+    <div id="skins"></div>
     <p id="ar-note" class="small" hidden>To see it on your counter through the camera, open this in Chrome on an Android phone.</p>
   </section>
 
@@ -105,7 +106,7 @@ try {
     <div id="sliders"></div>
     <div class="row tools">
       <button id="open-things" type="button" class="tool" data-open="panel-things" aria-expanded="false"></button>
-      <button type="button" class="tool" data-open="panel-view" aria-expanded="false">Show</button>
+      <button type="button" class="tool" data-open="panel-view" aria-expanded="false">Settings</button>
       <button id="ar" type="button" class="tool main" hidden>On my counter</button>
     </div>
   </div>

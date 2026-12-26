@@ -1,0 +1,115 @@
+// Looks: the color themes for the page and the picture, the skins of the things, and the model styles.
+// No drawing here, so the lists can be tested.
+
+// A theme's `css` sets the page's colors; `scene` the picture's. `night` says whether it is a dark theme,
+// which picks the lighter of each thing's two colors. Auto follows the phone between Light and Dark.
+const LIGHT = {
+  css: null, // the stylesheet's own
+  scene: { bg: 0xf6f4ef, grid: 0xd9d4c8, gridBold: 0xb5b0a4, item: 0x3b4cc0, edge: 0x1f2a7a, glow: 0x000000, opacity: 0.55 },
+  swatch: ['#f6f4ef', '#3b4cc0'],
+};
+const DARK = {
+  css: null,
+  scene: { bg: 0x0e1117, grid: 0x1f2633, gridBold: 0x364258, item: 0x7d8cff, edge: 0xd5dbff, glow: 0x1c2470, opacity: 0.5 },
+  swatch: ['#0e1117', '#9aa8ff'],
+};
+
+export const THEMES = [
+  { id: 'auto', name: 'Auto', swatch: ['#f6f4ef', '#0e1117'] },
+  { id: 'light', name: 'Light', night: false, ...LIGHT },
+  { id: 'dark', name: 'Dark', night: true, ...DARK },
+  {
+    id: 'neon', name: 'Neon', night: true, swatch: ['#07060d', '#ff3df2'],
+    css: {
+      bg: '#07060d', surface: '#12101f', tint: '#261b44', text: '#f3f0ff', muted: '#a8a1c9', line: '#2b2547', 'line-strong': '#756ca8',
+      accent: '#ff5cf4', 'accent-ink': '#1f001c', warn: '#ffd166', bad: '#ff8f8f', glass: '#12101fe6',
+    },
+    scene: { bg: 0x07060d, grid: 0x1c1742, gridBold: 0x1f7f99, item: 0x00f0ff, edge: 0xa6fdff, glow: 0x006a80, opacity: 0.35 },
+  },
+  {
+    id: 'pastel', name: 'Pastel', night: false, swatch: ['#fdf6f0', '#b9a4f0'],
+    css: {
+      bg: '#fdf6f0', surface: '#ffffff', tint: '#f1e4f6', text: '#3d3550', muted: '#766d8a', line: '#eedfe6', 'line-strong': '#a394b0',
+      accent: '#6f52c4', 'accent-ink': '#ffffff', warn: '#8a5200', bad: '#b3261e', glass: '#ffffffeb',
+    },
+    scene: { bg: 0xfdf6f0, grid: 0xf3e1ea, gridBold: 0xdcc4de, item: 0xb9a4f0, edge: 0x6f52c4, glow: 0x000000, opacity: 0.6 },
+  },
+  {
+    id: 'blueprint', name: 'Blueprint', night: true, swatch: ['#0f3572', '#ffe27a'],
+    css: {
+      bg: '#0f3572', surface: '#16438a', tint: '#2255a8', text: '#eef5ff', muted: '#bccfee', line: '#2c5cab', 'line-strong': '#8eaee2',
+      accent: '#ffe27a', 'accent-ink': '#2a2200', warn: '#ffd166', bad: '#ffc2bd', glass: '#16438ae6',
+    },
+    scene: { bg: 0x0f3572, grid: 0x24509a, gridBold: 0x6f97d8, item: 0xffffff, edge: 0xffffff, glow: 0x000000, opacity: 0.16 },
+  },
+  {
+    id: 'sunset', name: 'Sunset', night: true, swatch: ['#1d0f1e', '#ff9f5a'],
+    css: {
+      bg: '#1d0f1e', surface: '#2a1629', tint: '#47223c', text: '#ffeede', muted: '#cfa9ad', line: '#46263f', 'line-strong': '#9a6f81',
+      accent: '#ff9f5a', 'accent-ink': '#2a1000', warn: '#ffd166', bad: '#ffb0a8', glass: '#2a1629e6',
+    },
+    scene: { bg: 0x1d0f1e, grid: 0x3a1d35, gridBold: 0x6b3550, item: 0xff8a4c, edge: 0xffd1a8, glow: 0x5a1f00, opacity: 0.5 },
+  },
+];
+
+// The theme to draw with. `prefersDark` settles Auto.
+export function resolveTheme(id, prefersDark) {
+  const found = THEMES.find((theme) => theme.id === id) ?? THEMES[0];
+  return found.id === 'auto' ? THEMES.find((theme) => theme.id === (prefersDark ? 'dark' : 'light')) : found;
+}
+
+// How the things are drawn. Each keeps its true size; only the surface changes.
+export const STYLES = [
+  { id: 'real', name: 'Real' },
+  { id: 'clay', name: 'Clay' }, // one matte color each, no shine or pattern
+  { id: 'glass', name: 'Glass' }, // see-through, in the thing's own color
+  { id: 'lines', name: 'Lines' }, // edges only, like a drawing
+];
+
+// Skins by thing. The first is the one it starts with. A color pair is [day, night]. `pattern` names a
+// drawn texture in scene.js.
+export const SKINS = {
+  can: [
+    { id: 'red', name: 'Red', body: [0xc8372d, 0xf0503f] },
+    { id: 'blue', name: 'Blue', body: [0x1f5fbf, 0x4a8cff] },
+    { id: 'green', name: 'Green', body: [0x2e8b3d, 0x4fd067] },
+    { id: 'silver', name: 'Silver', body: [0xc9ccd1, 0xdfe3ea], metal: true },
+    { id: 'stripes', name: 'Stripes', body: [0xffffff, 0xffffff], pattern: 'stripes' },
+  ],
+  hand: [
+    { id: 'plain', name: 'Plain', body: [0xcfc8bd, 0xe6d3bd] },
+    { id: 'tone-1', name: 'Tone 1', body: [0xf6d7c0, 0xf6d7c0] },
+    { id: 'tone-2', name: 'Tone 2', body: [0xe0b08c, 0xe0b08c] },
+    { id: 'tone-3', name: 'Tone 3', body: [0xbf8a63, 0xbf8a63] },
+    { id: 'tone-4', name: 'Tone 4', body: [0x8f5e3c, 0x9a6744] },
+    { id: 'tone-5', name: 'Tone 5', body: [0x5c3a26, 0x6e4731] },
+    { id: 'glove', name: 'Glove', body: [0xf2c230, 0xffd84a], rough: 0.5 },
+    { id: 'robot', name: 'Robot', body: [0x8d98a8, 0xaab6c8], metal: true },
+  ],
+  card: [
+    { id: 'teal', name: 'Teal', body: [0x2f6f8f, 0x35b8c6] },
+    { id: 'black', name: 'Black', body: [0x1c1d22, 0x3a3d48] },
+    { id: 'gold', name: 'Gold', body: [0xc9a13a, 0xe6c05a], metal: true },
+    { id: 'rose', name: 'Rose', body: [0xc75a7c, 0xf08aa8] },
+  ],
+  phone: [
+    { id: 'dark', name: 'Dark', body: [0x2a2d33, 0x5a6178], screen: [0x0c0d10, 0x171a24] },
+    { id: 'silver', name: 'Silver', body: [0xd5d8de, 0xe4e7ed], screen: [0x0c0d10, 0x171a24], metal: true },
+    { id: 'on', name: 'Screen on', body: [0x2a2d33, 0x5a6178], screen: [0xffffff, 0xffffff], pattern: 'apps' },
+  ],
+  plate: [
+    { id: 'white', name: 'White', body: [0xf2f0ea, 0xf6eef4] },
+    { id: 'rim', name: 'Blue rim', body: [0xf2f0ea, 0xf6eef4], rim: [0x2c56b8, 0x4f7fe6] },
+    { id: 'clay', name: 'Terracotta', body: [0xb8623c, 0xd07a50], rough: 0.9 },
+    { id: 'slate', name: 'Slate', body: [0x3c4148, 0x596069], rough: 0.8 },
+  ],
+  paper: [
+    { id: 'blank', name: 'Blank', body: [0xffffff, 0xeef4ff] },
+    { id: 'lined', name: 'Lined', body: [0xffffff, 0xffffff], pattern: 'lined' },
+    { id: 'grid', name: 'Grid', body: [0xffffff, 0xffffff], pattern: 'grid' },
+    { id: 'kraft', name: 'Kraft', body: [0xc9a57a, 0xd8b68c] },
+  ],
+};
+
+// The chosen skin of a thing, or its first when the choice is missing or no longer exists.
+export const skinOf = (thingId, chosen) => SKINS[thingId].find((skin) => skin.id === chosen?.[thingId]) ?? SKINS[thingId][0];
