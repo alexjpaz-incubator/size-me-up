@@ -2,7 +2,7 @@
 // same row stand on a real counter in AR.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { UNITS, footprint, formatLength, layout } from './size.js';
+import { UNITS, arrange, footprint, formatLength } from './size.js';
 
 const COLORS = {
   light: { bg: 0xf6f4ef, grid: 0xd9d4c8, gridBold: 0xb5b0a4, item: 0x3b4cc0, edge: 0x1f2a7a },
@@ -103,6 +103,52 @@ const BUILDERS = {
   },
 };
 
+// A hand wrapped around an upright cylinder of this radius: the palm against its side, the fingers going
+// one way around and the thumb the other. Built from short straight pieces that each lie against the side,
+// so around a wide cylinder the hand opens out, as a real one does.
+function buildGrip(radius, height, scale) {
+  const group = new THREE.Group();
+  const skin = material(0xcfc8bd);
+  const around = Math.max(radius, 0.018);
+  const breadth = 0.082 * scale;
+  const thick = 0.022 * scale;
+  const middle = Math.max(height / 2, breadth / 2 + 0.002);
+  // A piece lying against the side at angle `a` around the cylinder, `r` from its middle line.
+  const put = (mesh, a, r, y) => {
+    const holder = new THREE.Group();
+    holder.add(mesh);
+    holder.position.set(Math.sin(a) * r, y, Math.cos(a) * r);
+    holder.rotation.y = a;
+    group.add(holder);
+  };
+  // Lays pieces end to end from angle `from`, turning `turn` (1 or -1). Returns the angle it ends at.
+  const chain = (lengths, from, turn, r, y, make) => {
+    let a = from;
+    for (const length of lengths) {
+      const step = Math.min(length / r, 1.1);
+      put(make(length), a + (turn * step) / 2, r, y);
+      a += turn * step;
+    }
+    return a;
+  };
+  const palmStart = Math.PI * 0.95;
+  const slab = (length) => new THREE.Mesh(new THREE.BoxGeometry(length * 1.25, breadth, thick), skin);
+  const palmEnd = chain(Array(8).fill((0.1 * scale) / 8), palmStart, -1, around + thick / 2, middle, slab);
+  const bone = (r) => (length) => {
+    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(length - r, 0.001), 6, 12), skin);
+    mesh.rotation.z = Math.PI / 2;
+    return mesh;
+  };
+  [0.072, 0.084, 0.076, 0.06].forEach((length, index) => {
+    const r = 0.0095 * scale;
+    const parts = [0.45, 0.3, 0.25].map((share) => share * length * scale);
+    chain(parts, palmEnd, -1, around + r, middle + (1.5 - index) * 0.0205 * scale, bone(r));
+  });
+  const thumb = 0.011 * scale;
+  chain([0.036 * scale, 0.03 * scale], palmStart, 1, around + thumb, middle + 0.02 * scale, bone(thumb));
+  return group;
+}
+
 export function createScene(canvas, labelLayer) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -127,8 +173,8 @@ export function createScene(canvas, labelLayer) {
   const dark = window.matchMedia('(prefers-color-scheme: dark)');
   let labels = [];
   let state = null;
-  let fitted = '';
   let inAR = false;
+  let insets = { right: 0, bottom: 0, top: 0 }; // parts of the picture that controls cover, in CSS pixels
 
   const colors = () => (dark.matches ? COLORS.dark : COLORS.light);
 
@@ -177,12 +223,16 @@ export function createScene(canvas, labelLayer) {
     ground.add(lines(thin, tint.grid), lines(bold, tint.gridBold));
   }
 
-  // Far enough back that the whole row fits, whichever way the phone is held.
+  // Far enough back that everything fits in the part of the picture the controls leave free.
   function fit(size) {
+    const width = canvas.clientWidth || 1;
+    const height = canvas.clientHeight || 1;
     const radius = Math.hypot(size.width, size.height, size.depth) / 2;
-    const vertical = THREE.MathUtils.degToRad(camera.fov) / 2;
-    const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
-    const distance = (radius / Math.sin(Math.min(vertical, horizontal))) * 1.08;
+    const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    const freeUp = Math.max(0.2, (height - insets.bottom - insets.top) / height);
+    const freeAcross = Math.max(0.2, (width - insets.right) / height);
+    const angle = Math.atan(tangent * Math.min(freeUp, freeAcross));
+    const distance = (radius / Math.sin(angle)) * 1.08;
     const target = new THREE.Vector3(0, size.height / 2, 0);
     const from = new THREE.Vector3(0.45, 0.95, 1).normalize().multiplyScalar(distance);
     camera.position.copy(target).add(from);
@@ -226,44 +276,60 @@ export function createScene(canvas, labelLayer) {
     if (!width || !height || inAR) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
+    // Draw the middle of the scene in the middle of the free part, not under the controls.
+    camera.setViewOffset(width, height, insets.right / 2, (insets.bottom - insets.top) / 2, width, height);
     camera.updateProjectionMatrix();
     if (state) fit(state.size);
     draw();
   }
 
-  // item, the things beside it (already sized), and the unit for the labels and the grid.
-  function update(item, things, unit) {
+  // What to draw: { item, things (already sized), unit, placement, labels, refit }.
+  // refit: false keeps the camera where it is, so a slider shows the item itself growing.
+  function update(next) {
+    const { item, things, unit, placement = 'beside', labels: showLabels = true, refit = true } = next;
     clear(row);
     clear(ground);
-    const size = layout(item, things);
+    const size = arrange(item, things, placement);
     const list = [];
     const built = buildItem(item, unit);
-    built.group.position.x = size.xs[0];
+    built.group.position.set(size.item.x, size.item.y, 0);
     row.add(built.group);
     for (const [text, x, y, z] of built.marks) {
-      list.push({ text, kind: 'size', position: new THREE.Vector3(size.xs[0] + x, y, z) });
+      list.push({ text, kind: 'size', position: new THREE.Vector3(size.item.x + x, size.item.y + y, z) });
     }
     things.forEach((thing, index) => {
-      const group = BUILDERS[thing.id]();
-      if (thing.scale) group.scale.setScalar(thing.scale);
-      group.position.x = size.xs[index + 1];
+      const place = size.things[index];
+      let group;
+      let top = thing.h;
+      if (place.pose === 'grip') {
+        group = buildGrip(item.diameter / 2, item.height, thing.scale ?? 1);
+        top = Math.max(item.height, 0.09 * (thing.scale ?? 1));
+      } else {
+        group = BUILDERS[thing.id]();
+        if (thing.scale) group.scale.setScalar(thing.scale);
+      }
+      group.position.set(place.x, place.y, place.z);
       row.add(group);
-      list.push({ text: thing.name, kind: 'name', position: new THREE.Vector3(size.xs[index + 1], thing.h, 0) });
+      const beside = place.pose === 'flat' && placement !== 'inside';
+      if (beside) list.push({ text: thing.name, kind: 'name', position: new THREE.Vector3(place.x, place.y + top, place.z) });
     });
     if (!inAR) buildGround(size, unit);
     scene.background = inAR ? null : new THREE.Color(colors().bg);
-    setLabels(list);
-    state = { item, things, unit, size };
-    // Keep the angle the person chose unless the row itself changed size.
-    const key = [size.width, size.height, size.depth].map((n) => n.toFixed(4)).join();
-    if (key !== fitted && !inAR) fit(size);
-    fitted = key;
+    setLabels(showLabels ? list : []);
+    state = { ...next, size };
+    if (refit && !inAR) fit(size);
     row.updateMatrixWorld(true);
     draw();
   }
 
+  function setInsets(next) {
+    if (['right', 'bottom', 'top'].every((side) => next[side] === insets[side])) return;
+    insets = next;
+    resize();
+  }
+
   new ResizeObserver(resize).observe(canvas);
-  dark.addEventListener('change', () => state && update(state.item, state.things, state.unit));
+  dark.addEventListener('change', () => state && update({ ...state, refit: false }));
 
   // --- AR: put the row on a real surface, through the phone's camera. Needs WebXR (Chrome on Android). ---
 
@@ -327,8 +393,8 @@ export function createScene(canvas, labelLayer) {
       camera.position.copy(saved.position);
       camera.quaternion.copy(saved.quaternion);
       onEnd();
-      if (state) update(state.item, state.things, state.unit);
       resize();
+      if (state) update(state);
     });
 
     renderer.setAnimationLoop((time, frame) => {
@@ -344,5 +410,5 @@ export function createScene(canvas, labelLayer) {
     return session;
   }
 
-  return { update, arSupported, startAR, draw };
+  return { update, setInsets, arSupported, startAR, draw };
 }

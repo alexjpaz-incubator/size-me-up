@@ -11,60 +11,70 @@
 <link rel="stylesheet" href="style.css">
 </head><body>
 <main>
-  <header>
-    <h1>Size Me Up</h1>
-    <p id="offline" class="badge" hidden>Offline</p>
+  <canvas id="view" aria-label="A 3D picture of the item. Drag to turn it, pinch to zoom."></canvas>
+  <div id="labels" aria-hidden="true"></div>
+
+  <header id="top">
+    <div class="title"><h1>Size Me Up</h1><p id="offline" class="badge" hidden>Offline</p></div>
+    <ul id="compare" aria-label="How it compares"></ul>
+    <p id="grid-note" class="small"></p>
   </header>
 
-  <section id="stage" aria-label="The item next to things you know">
-    <canvas id="view" aria-label="A 3D picture of the item. Drag to turn it, pinch to zoom."></canvas>
-    <div id="labels" aria-hidden="true"></div>
-    <p id="grid-note" class="small"></p>
+  <section id="panel-size" class="panel" aria-labelledby="size-h" hidden>
+    <div class="panel-top"><h2 id="size-h">How much it holds</h2><button type="button" class="quiet" data-close>Done</button></div>
+    <div class="row">
+      <label class="field"><span>Holds</span>
+        <input id="holds" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></label>
+      <label class="field unit"><span>Unit</span><select id="volume-unit"></select></label>
+    </div>
+    <label class="switch"><input id="keep" type="checkbox"><span>Keep holding this much when a size changes</span></label>
+    <p class="small">Type 22oz or 650 ml and the shape resizes to fit. That is the inside, filled to the brim, so a real container is a little bigger.</p>
+    <h3>Exact size</h3>
+    <div id="fields" class="row"></div>
   </section>
 
-  <section aria-labelledby="compare-h">
-    <h2 id="compare-h" class="vh">How it compares</h2>
-    <ul id="compare"></ul>
-    <p id="compare-empty" class="small" hidden>Choose something below to compare it with.</p>
+  <section id="panel-things" class="panel" aria-labelledby="things-h" hidden>
+    <div class="panel-top"><h2 id="things-h">Compare with</h2><button type="button" class="quiet" data-close>Done</button></div>
+    <div id="things" class="chips"></div>
+    <h3>Where they go</h3>
+    <div class="seg" role="group" aria-label="Where they go">
+      <button type="button" data-placement="beside">Beside it</button>
+      <button type="button" data-placement="inside">Inside it</button>
+    </div>
+    <p id="placement-note" class="small"></p>
+    <label id="hand-row" class="field" hidden><span id="hand-label"></span>
+      <input id="hand" type="number" inputmode="decimal"></label>
   </section>
 
-  <section aria-labelledby="item-h">
-    <h2 id="item-h">The item</h2>
+  <section id="panel-view" class="panel" aria-labelledby="view-h" hidden>
+    <div class="panel-top"><h2 id="view-h">Show</h2><button type="button" class="quiet" data-close>Done</button></div>
+    <label class="switch"><input id="show-labels" type="checkbox"><span>Sizes on the picture</span></label>
+    <label class="switch"><input id="show-compare" type="checkbox"><span>How it compares, in words</span></label>
+    <h3>Units</h3>
+    <div class="seg" role="group" aria-label="Units">
+      <button type="button" data-unit="in">Inches</button>
+      <button type="button" data-unit="cm">Centimeters</button>
+    </div>
+    <p id="ar-note" class="small" hidden>To see it on your counter through the camera, open this in Chrome on an Android phone.</p>
+  </section>
+
+  <div id="dock">
+    <div id="presets" class="strip" role="group" aria-label="Common sizes"></div>
     <div class="row">
       <div class="seg" role="group" aria-label="Shape">
         <button type="button" data-shape="box">Box</button>
         <button type="button" data-shape="cylinder">Cylinder</button>
       </div>
-      <div class="seg" role="group" aria-label="Units">
-        <button type="button" data-unit="in">in</button>
-        <button type="button" data-unit="cm">cm</button>
-      </div>
+      <button id="open-size" type="button" class="tool" data-open="panel-size" aria-expanded="false"></button>
     </div>
-    <div class="row holds">
-      <label class="field"><span>Holds</span>
-        <input id="holds" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></label>
-      <label class="field"><span>Unit</span><select id="volume-unit"></select></label>
+    <div id="sliders"></div>
+    <div class="row tools">
+      <button id="open-things" type="button" class="tool" data-open="panel-things" aria-expanded="false"></button>
+      <button type="button" class="tool" data-open="panel-view" aria-expanded="false">Show</button>
+      <button id="ar" type="button" class="tool main" hidden>On my counter</button>
     </div>
-    <label id="keep-row" class="check" hidden><input id="keep" type="checkbox">Keep holding this much when I change a size</label>
-    <div id="fields"></div>
-    <p class="small">Type what it holds, such as 22oz or 650 ml, and the shape resizes to fit. That is the inside, filled to the brim with straight sides, so a real container is a little bigger.</p>
-    <label class="field wide"><span>Or start from</span>
-      <select id="preset"><option value="">My own size</option></select></label>
-    <p class="small">Sizes in the list are typical outside sizes. Check yours against the listing.</p>
-  </section>
-
-  <section aria-labelledby="things-h">
-    <h2 id="things-h">Next to</h2>
-    <div id="things" class="chips"></div>
-    <label id="hand-row" class="field wide" hidden><span id="hand-label"></span>
-      <input id="hand" type="number" inputmode="decimal"></label>
-  </section>
-  <p id="ar-note" class="small" hidden>To see it on your counter through the camera, open this in Chrome on an Android phone.</p>
+  </div>
 </main>
-
-<footer>
-  <button id="ar" type="button" class="main" hidden>See it on your counter</button>
-</footer>
 
 <div id="ar-overlay" hidden>
   <p id="ar-hint"></p>

@@ -134,3 +134,53 @@ test('a shape can be sized by what it holds', async () => {
   close(volume(taller), target);
   close(taller.length / taller.width, 2);
 });
+
+test('inside: what fits and what does not', async () => {
+  const { misfit, fitWords } = await import('../src/size.js');
+  const [can, , card, phone, plate] = THINGS;
+  const tub = { shape: 'box', length: 0.2, width: 0.1, height: 0.13 };
+  assert.equal(misfit(tub, can), '');
+  assert.equal(misfit(tub, phone), '');
+  assert.equal(misfit(tub, plate), 'wide');
+  assert.equal(misfit({ ...tub, height: 0.05 }, can), 'tall');
+  const cup = { shape: 'cylinder', diameter: 0.1, height: 0.13 };
+  assert.equal(misfit(cup, can), '');
+  assert.equal(misfit(cup, card), 'wide'); // its corners stick out of a 10 cm circle
+  assert.equal(misfit({ ...cup, diameter: 0.11 }, card), '');
+  assert.equal(fitWords(tub, can), 'A soda can fits inside.');
+  assert.equal(fitWords(tub, plate), 'A dinner plate is too wide to fit inside.');
+});
+
+test('inside: the hand grips a cylinder it can hold, and carries the rest on its palm', async () => {
+  const { arrange, describe } = await import('../src/size.js');
+  const [can, hand] = THINGS;
+  const cup = { shape: 'cylinder', diameter: 0.08, height: 0.1 };
+  const held = arrange(cup, [can, hand], 'inside');
+  assert.equal(held.things[1].pose, 'grip');
+  assert.equal(held.item.y, 0);
+  assert.equal(held.things[0].x, 0);
+  assert.ok(held.width > cup.diameter);
+  assert.match(describe(cup, hand, 'inside', 'grip'), /^In a hand\. /);
+
+  const box = { shape: 'box', length: 0.2, width: 0.12, height: 0.05 };
+  const carried = arrange(box, [can, hand], 'inside');
+  assert.equal(carried.things[1].pose, 'palm');
+  assert.equal(carried.item.y, hand.h);
+  assert.equal(carried.things[0].y, hand.h);
+  close(carried.height, hand.h + can.h);
+  assert.equal(arrange({ ...cup, diameter: 0.2 }, [hand], 'inside').things[0].pose, 'palm');
+
+  const row = arrange(box, [can, hand]);
+  assert.deepEqual(row.things.map((t) => t.pose), ['flat', 'flat']);
+  close(row.width, 0.2 + can.w + hand.w + 0.06);
+  assert.equal(describe(box, can, 'beside'), compare(box, can));
+  assert.equal(describe(box, can, 'inside'), 'A soda can is too tall to fit inside.');
+});
+
+test('sliders cover common sizes and stretch for big ones', async () => {
+  const { sliderRange } = await import('../src/size.js');
+  assert.deepEqual(sliderRange('in', 0.1905), { min: 0.5, max: 16, step: 0.125, value: 7.5 });
+  assert.equal(sliderRange('in', 0.508).max, 25);
+  assert.deepEqual(sliderRange('cm', 0.123), { min: 1, max: 40, step: 0.5, value: 12.5 });
+  assert.equal(sliderRange('in', 0.001).value, 0.5);
+});
