@@ -104,8 +104,9 @@ try {
       </div>
       <p id="pose-note" class="small"></p>
     </div>
-    <label id="hand-row" class="field" hidden><span id="hand-label"></span>
-      <input id="hand" type="number" inputmode="decimal"></label>
+    <div id="hand-row" class="field" hidden><label id="hand-label" for="hand"></label>
+      <div class="with-units"><input id="hand" type="text" inputmode="decimal" autocomplete="off">
+        <div class="seg units" role="group" aria-label="Units for the hand"><button type="button" data-unit="in" aria-label="Inches">in</button><button type="button" data-unit="cm" aria-label="Centimeters">cm</button></div></div></div>
   </section>
 
   <section id="panel-view" class="panel" aria-labelledby="view-h" hidden>
