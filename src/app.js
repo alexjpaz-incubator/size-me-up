@@ -570,6 +570,35 @@ window.addEventListener('online', offline);
 window.addEventListener('offline', offline);
 offline();
 
+// --- Installing: the browser says when it is ready to; the button then asks it to ---
+
+let installOffer = null;
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function drawInstall() {
+  $('install').hidden = !installOffer;
+  $('install-note').hidden = Boolean(installOffer);
+  if (installed()) $('install-note').textContent = 'Size Me Up is installed.';
+}
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault(); // keep the offer for the button, in place of the browser's own banner
+  installOffer = event;
+  drawInstall();
+});
+window.addEventListener('appinstalled', () => {
+  installOffer = null;
+  $('install-note').textContent = 'Size Me Up is installed.';
+  drawInstall();
+});
+$('install').addEventListener('click', async () => {
+  const offer = installOffer;
+  if (!offer) return;
+  offer.prompt();
+  await offer.userChoice;
+  installOffer = null; // an offer can be used once; the browser sends another if they said no
+  drawInstall();
+});
+drawInstall();
+
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 
 applyTheme();
