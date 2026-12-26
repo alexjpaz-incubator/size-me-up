@@ -109,9 +109,11 @@ const things = () => THINGS.filter((thing) => state.things.includes(thing.id)).m
 // Draws the picture and every readout from `state`. refit: false leaves the camera alone.
 // One thing shown by itself while its look is chosen in Settings: its id, or ''. Never saved.
 let solo = '';
+// The item with nothing beside it, while sizes are looked through one at a time. Never saved.
+let itemOnly = false;
 
 function show({ refit = true } = {}) {
-  const beside = things();
+  const beside = itemOnly ? [] : things();
   const alone = solo ? sizedThing(THINGS.find((thing) => thing.id === solo), state.hand) : null;
   $('top').classList.toggle('solo', Boolean(alone));
   if (!state.things.includes(highlight)) highlight = '';
@@ -251,6 +253,7 @@ function drawLooks() {
         state.item = { ...state.item, look: look.id };
         state.preset = '';
         if ((was === 'burrito') !== (look.id === 'burrito')) drawSizes(); // its sliders change names
+        drawControls();
         show();
       });
       return button;
@@ -263,7 +266,7 @@ function drawControls() {
   const pressed = (selector, key, value) => {
     for (const button of all(selector)) button.setAttribute('aria-pressed', String(button.dataset[key] === value));
   };
-  pressed('[data-shape]', 'shape', state.item.shape);
+  $('shape-menu').value = `${state.item.shape}:${lookOf(state.item)}`;
   pressed('[data-unit]', 'unit', state.unit);
   pressed('[data-placement]', 'placement', state.placement);
   pressed('[data-pose]', 'pose', state.handPose);
@@ -321,12 +324,14 @@ function usePreset(preset) {
 }
 
 function drawPresets() {
-  const edit = chip('Edit', {});
-  edit.setAttribute('aria-label', 'Edit the common sizes');
+  // More opens the sizes view: the item by itself, one size at a time. Editing the list is in there.
+  const more = sizesTray();
+  const edit = chip('More', {});
+  edit.setAttribute('aria-label', 'More sizes');
   edit.classList.add('edit');
-  edit.setAttribute('aria-expanded', String(!$('panel-presets').hidden));
-  edit.dataset.open = 'panel-presets';
-  edit.addEventListener('click', () => openPanel('panel-presets'));
+  edit.setAttribute('aria-expanded', String(!more.hidden));
+  edit.dataset.open = more.id;
+  edit.addEventListener('click', () => openPanel(more.id));
   $('presets').replaceChildren(...presets().map((preset) => {
     const button = chip(preset.name.replace(' container', ''), { preset: preset.id });
     button.setAttribute('aria-pressed', String(preset.id === state.preset));
@@ -422,16 +427,22 @@ $('things').append(...THINGS.map((thing) => {
   return button;
 }));
 
-for (const button of all('[data-shape]')) {
-  button.addEventListener('click', () => {
-    if (button.dataset.shape === state.item.shape) return;
+// The shape menu names every shape the item can be, so what is drawn is what is named: a burrito is
+// never a "cylinder".
+$('shape-menu').addEventListener('change', () => {
+  const [shape, look] = $('shape-menu').value.split(':');
+  if (shape !== state.item.shape) {
     [state.item, state.other] = [state.other, state.item];
+    // The size set aside is of the other shape, unless a saved state says otherwise.
+    if (state.item.shape !== shape) state.item = { ...PRESETS.find((preset) => preset.item.shape === shape).item };
     if (state.holds !== null) state.item = scaleToVolume(state.item, state.holds);
-    state.preset = '';
-    drawControls();
-    show();
-  });
-}
+  }
+  state.item = { ...state.item, look };
+  state.preset = '';
+  drawSizes();
+  drawControls();
+  show();
+});
 
 const choose = (selector, key, stateKey) => {
   for (const button of all(selector)) {
@@ -628,11 +639,15 @@ function undoLooks() {
 function settingsOpened(wasOpen) {
   const open = !settingsPanel().hidden;
   if (open && !wasOpen) looksBefore = choiceGroups().map(([, buttons]) => buttons.find(isPressed));
-  document.body.classList.toggle('tray-open', open);
+  document.body.classList.toggle('tray-open', Boolean(openTray()));
   afterSettings?.(open);
+  afterSizes?.(!sizesTray().hidden);
   measure();
 }
 let afterSettings = null;
+let afterSizes = null;
+const sizesTray = () => $('sizes-tray') ?? $('panel-presets');
+const openTray = () => [$('swipe-tray'), $('sizes-tray')].find((tray) => tray && !tray.hidden);
 let afterPresets = null;
 const quiet = (text) => Object.assign(document.createElement('button'), { type: 'button', className: 'quiet', textContent: text });
 
@@ -640,9 +655,9 @@ const quiet = (text) => Object.assign(document.createElement('button'), { type: 
   // Settings: pick what to change, then swipe the picture (or use the arrows) to step through every choice.
   const tray = Object.assign(document.createElement('section'), { id: 'swipe-tray', className: 'panel', hidden: true });
   tray.setAttribute('aria-label', 'Settings');
-  const name = Object.assign(document.createElement('p'), { id: 'swipe-name' });
+  const name = Object.assign(document.createElement('p'), { id: 'swipe-name', className: 'tray-name' });
   name.setAttribute('role', 'status');
-  const count = Object.assign(document.createElement('p'), { className: 'small', id: 'swipe-count' });
+  const count = Object.assign(document.createElement('p'), { className: 'small tray-count', id: 'swipe-count' });
   const strip = Object.assign(document.createElement('div'), { className: 'strip' });
   const bar = Object.assign(document.createElement('div'), { className: 'panel-top' });
   const [undo, moreButton, done] = [quiet('Undo'), quiet('More settings'), quiet('✓ Apply')];
@@ -755,6 +770,63 @@ const quiet = (text) => Object.assign(document.createElement('button'), { type: 
     show();
   });
   afterPresets = () => $('presets').children[0].after(add);
+
+  // More sizes: the item by itself, and a swipe on the picture (or the arrows) goes to the next size.
+  const tray = Object.assign(document.createElement('section'), { id: 'sizes-tray', className: 'panel tray', hidden: true });
+  tray.setAttribute('aria-label', 'Sizes');
+  const name = Object.assign(document.createElement('p'), { id: 'sizes-name', className: 'tray-name' });
+  name.setAttribute('role', 'status');
+  const count = Object.assign(document.createElement('p'), { className: 'small tray-count', id: 'sizes-count' });
+  const top = Object.assign(document.createElement('div'), { className: 'panel-top' });
+  const [fresh, edit, done] = [quiet('New'), quiet('Edit'), quiet('✓ Apply')];
+  top.append(fresh, edit, done);
+  tray.append(name, count, top);
+  const [prev, next] = ['Previous size', 'Next size'].map((label, index) => {
+    const arrow = Object.assign(document.createElement('button'), { type: 'button', className: 'swipe-arrow', textContent: index ? '›' : '‹', hidden: true });
+    arrow.setAttribute('aria-label', label);
+    arrow.dataset.side = index ? 'right' : 'left';
+    return arrow;
+  });
+  document.querySelector('main').append(tray, prev, next);
+  const draw = () => {
+    const list = presets();
+    const index = list.findIndex((preset) => preset.id === state.preset);
+    name.textContent = index < 0 ? 'Your own size' : list[index].name;
+    count.textContent = `${index < 0 ? `${list.length} sizes` : `Size ${index + 1} of ${list.length}`}. Swipe the picture for the next.`;
+  };
+  const step = (by) => {
+    const list = presets();
+    if (!list.length) return;
+    const index = list.findIndex((preset) => preset.id === state.preset);
+    usePreset(list[index < 0 ? (by > 0 ? 0 : list.length - 1) : (index + by + list.length) % list.length]);
+    draw();
+  };
+  prev.addEventListener('click', () => step(-1));
+  next.addEventListener('click', () => step(1));
+  done.addEventListener('click', () => openPanel(''));
+  edit.addEventListener('click', () => openPanel('panel-presets'));
+  fresh.addEventListener('click', () => add.click());
+  afterSizes = (open) => {
+    prev.hidden = !open;
+    next.hidden = !open;
+    if (open) draw();
+    if (itemOnly === open) return;
+    itemOnly = open;
+    show();
+  };
+  let from = null;
+  document.querySelector('main').addEventListener('pointerdown', (event) => {
+    if (event.target !== $('view') || tray.hidden) return;
+    event.stopPropagation();
+    from = event.clientX;
+  }, true);
+  window.addEventListener('pointerup', (event) => {
+    if (from === null) return;
+    const moved = event.clientX - from;
+    from = null;
+    if (Math.abs(moved) > 40) step(moved < 0 ? 1 : -1);
+  });
+  drawPresets(); // the More chip now opens this view
 }
 
 // --- Layout: tell the picture which part of it the controls cover ---
@@ -764,7 +836,7 @@ function measure() {
   const real = $('dock').getBoundingClientRect();
   document.documentElement.style.setProperty('--dock', `${Math.round(real.height)}px`);
   // A settings tray stands where the controls were: the picture makes room for it instead.
-  const dock = !sideways.matches && document.body.classList.contains('tray-open') ? settingsPanel().getBoundingClientRect() : real;
+  const dock = !sideways.matches && openTray() ? openTray().getBoundingClientRect() : real;
   const top = Math.round($('top').getBoundingClientRect().bottom);
   scene.setInsets(sideways.matches
     ? { right: Math.round(dock.width), bottom: 0, top: Math.min(top, 60) }

@@ -143,14 +143,14 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 .swipe-arrow { position: absolute; top: 42%; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--glass); color: var(--accent); font-size: 1.8rem; font-weight: 700; line-height: 1; box-shadow: 0 2px 8px #0003; z-index: 2; }
 .swipe-arrow[data-side="left"] { left: calc(8px + var(--safe-l)); }
 .swipe-arrow[data-side="right"] { right: calc(8px + var(--safe-r)); }
-#swipe-name { margin: 8px 0 0; text-align: center; font-size: 1.25rem; font-weight: 700; }
-#swipe-count { margin: 2px 0 10px; text-align: center; }
+.tray-name { margin: 8px 0 0; text-align: center; font-size: 1.25rem; font-weight: 700; }
+.tray-count { margin: 2px 0 10px; text-align: center; }
 #swipe-tray .strip { margin: 0 -16px; padding: 2px 16px; }
-#swipe-tray .panel-top { position: static; margin-top: 10px; }
+#sizes-tray .panel-top, #swipe-tray .panel-top { position: static; margin-top: 10px; }
 @media not ((orientation: landscape) and (max-height: 560px)) {
   /* The tray takes the controls' place at the bottom, and leaves the picture whole. */
   body.tray-open #dock { visibility: hidden; }
-  body.tray-open #swipe-tray { bottom: 0; width: 100%; max-width: 640px; max-height: 46%; border-radius: 24px 24px 0 0; padding-bottom: calc(12px + var(--safe-b)); }
+  body.tray-open :is(#swipe-tray, #sizes-tray) { bottom: 0; width: 100%; max-width: 640px; max-height: 46%; border-radius: 24px 24px 0 0; padding-bottom: calc(12px + var(--safe-b)); }
 }
 @media (orientation: landscape) and (max-height: 560px) {
   /* Sideways the tray is on the right, so the right arrow stays clear of it. */
@@ -164,3 +164,10 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 .tool.icon { flex: none; align-self: center; width: var(--tap); height: var(--tap); min-height: 0; padding: 0; display: grid; place-items: center; position: relative; overflow: visible; }
 .tool.icon[hidden] { display: none; }
 .tool.icon .count { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: 12px; line-height: 20px; font-weight: 700; }
+
+/* The shape menu: a pill like the buttons beside it, naming the shape that is drawn. */
+.tool.pick { position: relative; display: flex; align-items: center; padding: 0; overflow: visible; }
+.tool.pick select { appearance: none; width: 100%; min-height: var(--tap); border: 0; border-radius: 999px; background: none; color: inherit; font: inherit; font-weight: 600; padding: 0 34px 0 18px; text-overflow: ellipsis; }
+.tool.pick select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tool.pick option { background: var(--surface); color: var(--text); }
+.tool.pick span { position: absolute; right: 14px; pointer-events: none; }

@@ -119,10 +119,16 @@ try {
   <div id="dock">
     <div id="presets" class="strip" role="group" aria-label="Common sizes"></div>
     <div class="row">
-      <div class="seg" role="group" aria-label="Shape">
-        <button type="button" data-shape="box">Box</button>
-        <button type="button" data-shape="cylinder">Cylinder</button>
-      </div>
+      <label class="tool pick">
+        <select id="shape-menu" aria-label="Shape">
+          <option value="box:plain">Box</option>
+          <option value="box:takeout">Takeout box</option>
+          <option value="cylinder:plain">Cylinder</option>
+          <option value="cylinder:deli">Deli cup</option>
+          <option value="cylinder:burrito">Burrito</option>
+        </select>
+        <span aria-hidden="true">▾</span>
+      </label>
       <button id="open-size" type="button" class="tool" data-open="panel-size" aria-expanded="false"></button>
     </div>
     <div id="sliders"></div>
