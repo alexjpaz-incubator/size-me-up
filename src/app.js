@@ -719,7 +719,7 @@ function settingsOpened(wasOpen) {
 let afterSettings = null;
 let afterSizes = null;
 const sizesTray = () => $('sizes-tray') ?? $('panel-presets');
-const openTray = () => [$('swipe-tray'), $('sizes-tray')].find((tray) => tray && !tray.hidden);
+const openTray = () => [$('swipe-tray'), $('sizes-tray'), $('panel-scenes')].find((tray) => tray && !tray.hidden);
 let afterPresets = null;
 const quiet = (text) => Object.assign(document.createElement('button'), { type: 'button', className: 'quiet', textContent: text });
 

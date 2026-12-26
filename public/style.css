@@ -150,7 +150,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 @media not ((orientation: landscape) and (max-height: 560px)) {
   /* The tray takes the controls' place at the bottom, and leaves the picture whole. */
   body.tray-open #dock { visibility: hidden; }
-  body.tray-open :is(#swipe-tray, #sizes-tray) { bottom: 0; width: 100%; max-width: 640px; max-height: 46%; border-radius: 24px 24px 0 0; padding-bottom: calc(12px + var(--safe-b)); }
+  body.tray-open :is(#swipe-tray, #sizes-tray, #panel-scenes) { bottom: 0; width: 100%; max-width: 640px; max-height: 46%; border-radius: 24px 24px 0 0; padding-bottom: calc(12px + var(--safe-b)); }
 }
 @media (orientation: landscape) and (max-height: 560px) {
   /* Sideways the tray is on the right, so the right arrow stays clear of it. */
@@ -184,3 +184,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 .top-chip { flex: none; margin-left: auto; pointer-events: auto; min-height: 44px; background: var(--glass); backdrop-filter: blur(14px); box-shadow: 0 1px 6px #0002; font-weight: 600; }
 .top-chip + .seg.units { margin-left: 0; }
 #top.solo .top-chip { visibility: hidden; }
+
+/* Scenes are a drawer at the bottom: two rows of chips that slide sideways, the picture whole above. */
+#panel-scenes .strip { margin: 0 -16px; padding: 2px 16px 6px; }
+#panel-scenes h3 { margin: 6px 0 6px; }
