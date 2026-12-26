@@ -288,6 +288,7 @@ function drawControls() {
   $('volume-unit').value = state.volumeUnit;
   $('keep').checked = state.holds !== null;
   $('show-labels').checked = state.labels;
+  drawScenes();
   $('several').checked = state.several;
   $('show-compare').checked = state.words;
   $('hand').value = fromMeters(state.hand, state.unit);
@@ -633,19 +634,34 @@ function useComparison(one, title = one.name) {
   show();
   say(title);
 }
-$('next-compare').addEventListener('click', () => {
-  useComparison(COMPARISONS[(comparisonAt(state) + 1) % COMPARISONS.length]);
-});
-let sceneAt = -1; // the scene last shown by the button, so the next tap goes on from it
-$('next-scene').addEventListener('click', () => {
-  sceneAt = (sceneAt + 1) % SCENES.length;
-  const { item, preset, comparison } = sceneParts(SCENES[sceneAt]);
-  if (item.shape !== state.item.shape) state.other = state.item;
-  state.item = item;
-  state.preset = presets().some((one) => one.id === preset) ? preset : '';
-  state.holds = null;
-  useComparison(comparison, SCENES[sceneAt].name);
-});
+// Both lists are in the Scenes panel, opened from the top: whole pictures first, then ways to see this size.
+$('comparisons').append(...COMPARISONS.map((one) => {
+  const button = chip(one.name, { comparison: one.id });
+  button.addEventListener('click', () => useComparison(one));
+  return button;
+}));
+let sceneNow = ''; // the scene last picked, until something about the picture changes
+$('scenes').append(...SCENES.map((scene) => {
+  const button = chip(scene.name, { scene: scene.id });
+  button.addEventListener('click', () => {
+    const { item, preset, comparison } = sceneParts(scene);
+    if (item.shape !== state.item.shape) state.other = state.item;
+    state.item = item;
+    state.preset = presets().some((one) => one.id === preset) ? preset : '';
+    state.holds = null;
+    useComparison(comparison, scene.name);
+    sceneNow = `${scene.id}|${JSON.stringify([state.item, state.things, state.placement, state.handPose])}`;
+    drawScenes();
+  });
+  return button;
+}));
+function drawScenes() {
+  const at = COMPARISONS[comparisonAt(state)]?.id;
+  for (const button of all('[data-comparison]')) button.setAttribute('aria-pressed', String(button.dataset.comparison === at));
+  const [id, was] = sceneNow.split('|');
+  const still = was === JSON.stringify([state.item, state.things, state.placement, state.handPose]);
+  for (const button of all('[data-scene]')) button.setAttribute('aria-pressed', String(still && button.dataset.scene === id));
+}
 
 // --- Panels: one at a time, opened from the dock, closed by Done, Escape or a touch on the picture ---
 

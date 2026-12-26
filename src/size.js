@@ -278,6 +278,9 @@ export const GRIP_MIN_HEIGHT = 0.06; // and the shortest: a lid or a puck lies o
 // the item; the hand wraps around a cylinder it can grip, and otherwise lies under the item, palm up).
 // Returns the item's and each thing's place, each thing's pose, and the size of the whole.
 // `handPose` is 'auto', or the person's own choice of 'grip' or 'palm'. Only a cylinder can be gripped.
+// What a sheet lies on when it is placed "inside": a card or a phone stays beside it, to compare edges.
+const lowThing = (thing) => thing.id === 'paper' || thing.id === 'plate';
+
 export function arrange(item, things, placement = 'beside', handPose = 'auto', gap = 0.03, pinch = 'top') {
   const size = footprint(item);
   const holder = things.find((thing) => thing.id === 'hand');
@@ -301,7 +304,16 @@ export function arrange(item, things, placement = 'beside', handPose = 'auto', g
       height: side ? Math.max(lift + size.d, lift + size.d / 2 + 0.06 * scale) : lift + size.d + 0.06 * scale,
     };
   }
-  if (placement === 'inside' && isFlat(item)) return arrange(item, things, 'beside', handPose, gap);
+  if (placement === 'inside' && isFlat(item)) {
+    // A sheet with letter paper or a plate lies on top of it.
+    const under = things.length === 1 && lowThing(things[0]) ? things[0] : null;
+    if (!under) return arrange(item, things, 'beside', handPose, gap);
+    return {
+      item: { x: 0, y: under.id === 'plate' ? under.h * 0.5 : under.h + 0.0005 },
+      things: [{ x: 0, y: 0, z: 0, pose: 'under' }],
+      width: Math.max(size.w, under.w), depth: Math.max(size.d, under.d), height: under.h + size.h,
+    };
+  }
   if (placement !== 'inside') {
     const row = layout(item, things, gap);
     return {
@@ -342,7 +354,7 @@ export function arrange(item, things, placement = 'beside', handPose = 'auto', g
 export function describeParts(item, thing, placement, pose) {
   if (placement !== 'inside') return compareParts(item, thing);
   // Nothing fits inside a sheet: held up, it is still compared by its length and width.
-  if (isFlat(item)) return [...(pose?.startsWith('pinch') ? [{ text: 'Pinched. ' }] : []), ...compareParts(item, thing)];
+  if (isFlat(item)) return [...(pose?.startsWith('pinch') ? [{ text: 'Pinched. ' }] : pose === 'under' ? [{ text: 'Set on it. ' }] : []), ...compareParts(item, thing)];
   if (thing.id !== 'hand') {
     const fit = fitParts(item, thing);
     // A plate or a sheet too big to go inside lies under the item, so the words say that.
