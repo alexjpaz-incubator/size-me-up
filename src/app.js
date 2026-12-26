@@ -41,7 +41,8 @@ const initial = {
   item: { ...PRESETS[0].item },
   // What the other shape was last set to, so switching back and forth loses nothing.
   other: { ...PRESETS.find((preset) => preset.id === 'deli-16').item },
-  things: ['can', 'hand'],
+  things: ['can'],
+  several: false, // more than one thing compared at once: off keeps the picture to the item and one thing
   hand: HAND_LENGTH,
   volumeUnit: 'floz',
   // Set when the person typed what it holds: the sizes then change to keep holding that much (cubic meters).
@@ -63,7 +64,11 @@ const initial = {
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE));
-    if (saved?.item?.shape in FIELDS && saved.unit in UNITS) return { ...initial, ...saved, presets: cleanPresets(saved.presets) };
+    if (saved?.item?.shape in FIELDS && saved.unit in UNITS) {
+      const loaded = { ...initial, ...saved, presets: cleanPresets(saved.presets) };
+      if (!loaded.several) loaded.things = loaded.things.slice(0, 1);
+      return loaded;
+    }
   } catch { /* nothing saved, or storage is off */ }
   return structuredClone(initial);
 }
@@ -151,7 +156,7 @@ function show({ refit = true } = {}) {
   $('open-size').textContent = isFlat(state.item) ? (picture ? 'Change picture' : 'Add a picture') : `Holds ${holds} ${VOLUME_UNITS[state.volumeUnit].label}`;
   $('open-things').setAttribute('aria-label', beside.length ? `Compare, ${beside.length} chosen` : 'Compare');
   $('things-count').textContent = beside.length;
-  $('things-count').hidden = !beside.length;
+  $('things-count').hidden = beside.length < 2;
   $('hand-row').hidden = !state.things.includes('hand');
   $('pose-row').hidden = !state.things.includes('hand') || state.placement !== 'inside';
   const sheet = isFlat(state.item);
@@ -283,6 +288,7 @@ function drawControls() {
   $('volume-unit').value = state.volumeUnit;
   $('keep').checked = state.holds !== null;
   $('show-labels').checked = state.labels;
+  $('several').checked = state.several;
   $('show-compare').checked = state.words;
   $('hand').value = fromMeters(state.hand, state.unit);
   $('hand').step = UNITS[state.unit].step;
@@ -419,9 +425,9 @@ $('things').append(...THINGS.map((thing) => {
   const button = chip(thing.name, { thing: thing.id });
   button.addEventListener('click', () => {
     if (!isFlat(state.item)) state.thingsBefore = null; // their own choice now: nothing to bring back
-    state.things = state.things.includes(thing.id)
-      ? state.things.filter((id) => id !== thing.id)
-      : [...state.things, thing.id];
+    const chosen = state.things.includes(thing.id);
+    // One thing at a time unless "Several at once" is on: a tap swaps it for the one there.
+    state.things = chosen ? state.things.filter((id) => id !== thing.id) : [...(state.several ? state.things : []), thing.id];
     drawControls();
     show();
   });
@@ -549,6 +555,12 @@ const toggle = (id, stateKey) => $(id).addEventListener('change', () => {
   show({ refit: false });
 });
 toggle('show-labels', 'labels');
+$('several').addEventListener('change', () => {
+  state.several = $('several').checked;
+  if (!state.several) state.things = state.things.slice(0, 1);
+  drawControls();
+  show();
+});
 toggle('show-compare', 'words');
 
 $('volume-unit').append(...Object.entries(VOLUME_UNITS).map(([key, unit]) => new Option(unit.label, key)));
@@ -612,6 +624,7 @@ function say(text) {
 }
 function useComparison(one, title = one.name) {
   state.things = [...one.things];
+  state.several = false;
   state.placement = one.placement;
   state.handPose = one.handPose ?? 'auto';
   state.thingsBefore = null;
