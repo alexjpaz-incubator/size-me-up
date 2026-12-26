@@ -532,6 +532,7 @@ export function createScene(canvas, labelLayer) {
     setLabels(showLabels && !inAR ? list : []);
     state = { ...next, size };
     if (refit && !inAR) fit(size);
+    setEffect(next.effect ?? 'none');
     row.updateMatrixWorld(true);
     glow(highlight && highlight !== was ? 1 : 0.4);
     was = highlight;
@@ -553,6 +554,122 @@ export function createScene(canvas, labelLayer) {
   }
 
   // theme: one from themes.js, already settled (never Auto).
+  // --- Effects: specks that drift through the picture (stars, dust, snow, fireflies) ---
+
+  const EFFECT = {
+    stars: { count: 320, size: 4.5, far: true },
+    dust: { count: 220, size: 3.5 },
+    snow: { count: 240, size: 5.5 },
+    fireflies: { count: 40, size: 10 },
+  };
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let motes = null; // { name, radius, tint, points, base, phase, bg, ink }
+  let ticking = 0;
+  let lastTick = 0;
+  let speck = null;
+  function speckTexture() {
+    if (speck) return speck;
+    const dot = document.createElement('canvas');
+    dot.width = 64;
+    dot.height = 64;
+    const pen = dot.getContext('2d');
+    const soft = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+    soft.addColorStop(0, '#ffffff');
+    soft.addColorStop(0.35, '#ffffffcc');
+    soft.addColorStop(1, '#ffffff00');
+    pen.fillStyle = soft;
+    pen.fillRect(0, 0, 64, 64);
+    speck = new THREE.CanvasTexture(dot);
+    return speck;
+  }
+  function dropMotes() {
+    if (!motes) return;
+    scene.remove(motes.points);
+    motes.points.geometry.dispose();
+    motes.points.material.dispose();
+    motes = null;
+  }
+  // Builds the specks for the picture as it now is, or leaves them when nothing about them changed.
+  function setEffect(name) {
+    const kind = inAR ? null : EFFECT[name];
+    const radius = Math.max(0.05, controls.getDistance() * 0.45);
+    const tint = `${colors().bg}/${colors().edge}/${night}`;
+    if (!kind) { dropMotes(); return; }
+    if (motes && motes.name === name && motes.tint === tint && Math.abs(motes.radius / radius - 1) < 0.25) { wake(); return; }
+    dropMotes();
+    const base = new Float32Array(kind.count * 3);
+    const phase = new Float32Array(kind.count);
+    for (let index = 0; index < kind.count; index += 1) {
+      phase[index] = Math.random() * Math.PI * 2;
+      // Stars keep a little more distance, all around and above; the rest drift close about the things.
+      const reach = radius * (kind.far ? 1.3 : 1);
+      base.set([(Math.random() * 2 - 1) * reach, (Math.random() * 1.7 - 0.3) * reach, (Math.random() * 2 - 1) * reach], index * 3);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(base.slice(), 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(kind.count * 3), 3));
+    const points = new THREE.Points(geometry, new THREE.PointsMaterial({
+      size: kind.size * Math.min(window.devicePixelRatio || 1, 2), sizeAttenuation: false, map: speckTexture(), transparent: true, depthWrite: false, vertexColors: true,
+    }));
+    points.frustumCulled = false;
+    const bg = new THREE.Color(colors().bg);
+    const edge = new THREE.Color(colors().edge);
+    // On a dark page the specks are light; on a light one they take the theme's own color, so they show.
+    const ink = {
+      stars: night ? new THREE.Color(0xffffff) : edge,
+      dust: night ? new THREE.Color(0xfff2d0) : bg.clone().lerp(edge, 0.75),
+      snow: night ? new THREE.Color(0xffffff) : bg.clone().lerp(edge, 0.5),
+      fireflies: night ? new THREE.Color(0xfff07a) : new THREE.Color(0xd99a00),
+    }[name];
+    motes = { name, radius, tint, points, base, phase, bg, ink };
+    scene.add(points);
+    moveMotes(performance.now() / 1000);
+    wake();
+  }
+  function moveMotes(t) {
+    const { name, radius: r, points, base, phase, bg, ink } = motes;
+    const at = points.geometry.attributes.position;
+    const tone = points.geometry.attributes.color;
+    const wrap = (value, span) => ((value % span) + span) % span;
+    const mixed = new THREE.Color();
+    for (let index = 0; index < phase.length; index += 1) {
+      const [x, y, z, p] = [base[index * 3], base[index * 3 + 1], base[index * 3 + 2], phase[index]];
+      let bright = 1;
+      if (name === 'stars') {
+        bright = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * (0.6 + (p % 1)) + p));
+      } else if (name === 'dust') {
+        at.setXYZ(index, x + Math.sin(t * 0.11 + p) * r * 0.06, wrap(y + t * r * 0.012 * (0.5 + (p % 1)), r * 1.4), z + Math.cos(t * 0.09 + p) * r * 0.06);
+        bright = 0.62 + 0.36 * Math.sin(t * 0.5 + p);
+      } else if (name === 'snow') {
+        at.setXYZ(index, x + Math.sin(t * 0.6 + p) * r * 0.04, wrap(y - t * r * 0.11 * (0.6 + (p % 1) * 0.6), r * 1.4), z);
+        bright = 0.9;
+      } else {
+        at.setXYZ(index, x + Math.sin(t * 0.31 + p) * r * 0.22, Math.abs(y) * 0.6 + r * 0.1 + Math.sin(t * 0.47 + p * 2) * r * 0.1, z + Math.cos(t * 0.27 + p) * r * 0.22);
+        bright = Math.max(0, Math.sin(t * 1.3 + p * 3)) ** 2;
+      }
+      mixed.copy(bg).lerp(ink, bright);
+      tone.setXYZ(index, mixed.r, mixed.g, mixed.b);
+    }
+    at.needsUpdate = true;
+    tone.needsUpdate = true;
+  }
+  // The specks move about 30 times a second, and only while there are some, the page is in view and
+  // the person has not asked for less motion.
+  function tick(time) {
+    ticking = 0;
+    if (!motes || inAR || document.hidden || still.matches) return;
+    if (time - lastTick >= 32) {
+      lastTick = time;
+      moveMotes(time / 1000);
+      draw();
+    }
+    ticking = requestAnimationFrame(tick);
+  }
+  function wake() {
+    if (!ticking && motes && !still.matches) ticking = requestAnimationFrame(tick);
+  }
+  document.addEventListener('visibilitychange', wake);
+
   function setTheme(theme) {
     if (palette === theme.scene && night === theme.night) return;
     palette = theme.scene;

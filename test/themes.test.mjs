@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HAND_MODELS, SKINS, STYLES, THEMES, handModelOf, resolveTheme, skinOf } from '../src/themes.js';
+import { EFFECTS, effectOf, HAND_MODELS, SKINS, STYLES, THEMES, handModelOf, resolveTheme, skinOf } from '../src/themes.js';
 import { THINGS } from '../src/size.js';
 
 const luminance = (hex) => {
@@ -70,4 +70,11 @@ test('hand skins keep the ids people already chose, and patterned ones have a sw
   const ids = SKINS.hand.map((skin) => skin.id);
   for (const kept of ['plain', 'tone-1', 'tone-5', 'glove', 'robot']) assert.ok(ids.includes(kept), kept);
   for (const skin of SKINS.hand) if (skin.pattern) assert.ok(skin.dot, skin.id);
+});
+
+test('there is a family of pastel themes, and effects start at none', () => {
+  for (const id of ['pastel', 'peach', 'mint', 'sky', 'lilac', 'butter', 'blush']) assert.equal(resolveTheme(id, true).id, id);
+  assert.equal(EFFECTS[0].id, 'none');
+  assert.equal(effectOf('stars').id, 'stars');
+  assert.equal(effectOf('gone'), EFFECTS[0]);
 });

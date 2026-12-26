@@ -34,6 +34,55 @@ export const THEMES = [
     },
     scene: { bg: 0xfdf6f0, grid: 0xf3e1ea, gridBold: 0xdcc4de, item: 0xb9a4f0, edge: 0x6f52c4, glow: 0x000000, opacity: 0.6 },
   },
+  // Pastels: soft paper, one gentle color each.
+  {
+    id: 'peach', name: 'Peach', night: false, swatch: ['#fff4ec', '#ffb38a'],
+    css: {
+      bg: '#fff4ec', surface: '#ffffff', tint: '#ffe3d0', text: '#4a3328', muted: '#7d5f51', line: '#f6dccb', 'line-strong': '#b3907e',
+      accent: '#a94c18', 'accent-ink': '#ffffff', warn: '#8a5200', bad: '#b3261e', glass: '#ffffffeb',
+    },
+    scene: { bg: 0xfff4ec, grid: 0xf6dfd0, gridBold: 0xe6bfa8, item: 0xffb38a, edge: 0xa94c18, glow: 0x000000, opacity: 0.6 },
+  },
+  {
+    id: 'mint', name: 'Mint', night: false, swatch: ['#f0faf4', '#8fdcb8'],
+    css: {
+      bg: '#f0faf4', surface: '#ffffff', tint: '#d9f2e3', text: '#25423a', muted: '#547266', line: '#d5eadd', 'line-strong': '#86a898',
+      accent: '#1c7354', 'accent-ink': '#ffffff', warn: '#8a5200', bad: '#b3261e', glass: '#ffffffeb',
+    },
+    scene: { bg: 0xf0faf4, grid: 0xdcefe4, gridBold: 0xb7d9c6, item: 0x8fdcb8, edge: 0x1c7354, glow: 0x000000, opacity: 0.6 },
+  },
+  {
+    id: 'sky', name: 'Sky', night: false, swatch: ['#f0f7fd', '#9cc8f5'],
+    css: {
+      bg: '#f0f7fd', surface: '#ffffff', tint: '#d9eafa', text: '#263a52', muted: '#566b84', line: '#d6e4f2', 'line-strong': '#8aa2bd',
+      accent: '#2567ad', 'accent-ink': '#ffffff', warn: '#8a5200', bad: '#b3261e', glass: '#ffffffeb',
+    },
+    scene: { bg: 0xf0f7fd, grid: 0xdbe8f4, gridBold: 0xb5cde6, item: 0x9cc8f5, edge: 0x2567ad, glow: 0x000000, opacity: 0.6 },
+  },
+  {
+    id: 'lilac', name: 'Lilac', night: false, swatch: ['#f7f2fd', '#cdb4f5'],
+    css: {
+      bg: '#f7f2fd', surface: '#ffffff', tint: '#e8dcf8', text: '#3b2f52', muted: '#6b5f84', line: '#e4d9f1', 'line-strong': '#a091ba',
+      accent: '#7446ba', 'accent-ink': '#ffffff', warn: '#8a5200', bad: '#b3261e', glass: '#ffffffeb',
+    },
+    scene: { bg: 0xf7f2fd, grid: 0xe9dff3, gridBold: 0xcfbfe6, item: 0xcdb4f5, edge: 0x7446ba, glow: 0x000000, opacity: 0.6 },
+  },
+  {
+    id: 'butter', name: 'Butter', night: false, swatch: ['#fffbe8', '#f5dc7a'],
+    css: {
+      bg: '#fffbe8', surface: '#ffffff', tint: '#fbf0bf', text: '#453c1c', muted: '#6f6438', line: '#f0e6b8', 'line-strong': '#a89a5c',
+      accent: '#7d6000', 'accent-ink': '#ffffff', warn: '#8a5200', bad: '#b3261e', glass: '#ffffffeb',
+    },
+    scene: { bg: 0xfffbe8, grid: 0xf3eabf, gridBold: 0xddd08e, item: 0xf5dc7a, edge: 0x7d6000, glow: 0x000000, opacity: 0.6 },
+  },
+  {
+    id: 'blush', name: 'Blush', night: false, swatch: ['#fff1f4', '#f7a8c0'],
+    css: {
+      bg: '#fff1f4', surface: '#ffffff', tint: '#ffdbe4', text: '#4d2a36', muted: '#805967', line: '#f6d6de', 'line-strong': '#b88a98',
+      accent: '#b03463', 'accent-ink': '#ffffff', warn: '#8a5200', bad: '#b3261e', glass: '#ffffffeb',
+    },
+    scene: { bg: 0xfff1f4, grid: 0xf6dce3, gridBold: 0xe8b9c7, item: 0xf7a8c0, edge: 0xb03463, glow: 0x000000, opacity: 0.6 },
+  },
   {
     id: 'blueprint', name: 'Blueprint', night: true, swatch: ['#0f3572', '#ffe27a'],
     css: {
@@ -57,6 +106,16 @@ export function resolveTheme(id, prefersDark) {
   const found = THEMES.find((theme) => theme.id === id) ?? THEMES[0];
   return found.id === 'auto' ? THEMES.find((theme) => theme.id === (prefersDark ? 'dark' : 'light')) : found;
 }
+
+// Specks that drift through the picture. The first is none.
+export const EFFECTS = [
+  { id: 'none', name: 'None' },
+  { id: 'stars', name: 'Stars' },
+  { id: 'dust', name: 'Dust' },
+  { id: 'snow', name: 'Snow' },
+  { id: 'fireflies', name: 'Fireflies' },
+];
+export const effectOf = (id) => EFFECTS.find((effect) => effect.id === id) ?? EFFECTS[0];
 
 // How the things are drawn. Each keeps its true size; only the surface changes.
 export const STYLES = [

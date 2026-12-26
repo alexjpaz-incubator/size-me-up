@@ -1,5 +1,5 @@
 import { createScene } from './scene.js';
-import { HAND_MODELS, SKINS, STYLES, THEMES, handModelOf, resolveTheme, skinOf } from './themes.js';
+import { EFFECTS, HAND_MODELS, SKINS, effectOf, STYLES, THEMES, handModelOf, resolveTheme, skinOf } from './themes.js';
 import {
   HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, cleanPresets, describeParts, formatLength, formatSize,
   LOOKS, fromMeters, fromVolume, isFlat, lookOf, suggestName,
@@ -49,6 +49,7 @@ const initial = {
   labels: true,
   words: true,
   theme: 'auto', // a theme's id from themes.js
+  effect: 'none', // specks drifting through the picture: an effect's id from themes.js
   style: 'real', // how the things are drawn: a style's id from themes.js
   skins: {}, // thing id to skin id, for the ones the person changed
   handModel: HAND_MODELS[0].id, // the hand's shape: an id from themes.js
@@ -115,7 +116,7 @@ function show({ refit = true } = {}) {
   $('top').classList.toggle('solo', Boolean(alone));
   if (!state.things.includes(highlight)) highlight = '';
   scene.update({ item: state.item, things: beside, unit: state.unit, placement: state.placement, handPose: state.handPose, pinch: state.pinch, labels: state.labels, refit, highlight,
-    skins: state.skins, style: state.style, handModel: state.handModel, picture, solo: alone });
+    skins: state.skins, style: state.style, handModel: state.handModel, picture, solo: alone, effect: state.effect });
   const poses = arrange(state.item, beside, state.placement, state.handPose, undefined, state.pinch).things;
   $('compare').replaceChildren(...(state.words ? beside : []).map((thing, index) => {
     const line = document.createElement('li');
@@ -267,6 +268,7 @@ function drawControls() {
   pressed('[data-pinch]', 'pinch', state.pinch);
   pressed('[data-theme-choice]', 'themeChoice', THEMES.some((one) => one.id === state.theme) ? state.theme : 'auto');
   pressed('[data-style]', 'style', state.style);
+  pressed('[data-effect]', 'effect', effectOf(state.effect).id);
   pressed('[data-hand-model]', 'handModel', handModelOf(state.handModel).id);
   for (const button of all('[data-skin]')) {
     button.setAttribute('aria-pressed', String(skinOf(button.dataset.skinOf, state.skins).id === button.dataset.skin));
@@ -472,6 +474,16 @@ $('styles').append(...STYLES.map((one) => {
   return button;
 }));
 
+$('effects').append(...EFFECTS.map((one) => {
+  const button = chip(one.name, { effect: one.id });
+  button.addEventListener('click', () => {
+    state.effect = one.id;
+    drawControls();
+    show({ refit: false });
+  });
+  return button;
+}));
+
 $('skins').append(...THINGS.map((thing) => {
   const row = document.createElement('div');
   row.className = 'skin-row';
@@ -598,6 +610,7 @@ const choiceGroups = () => [
   // The third is the thing a choice is about, shown by itself while choosing; '' means the whole picture.
   ['Theme', [...all('#themes [data-theme-choice]')], ''],
   ['Drawn as', [...all('#styles [data-style]')], ''],
+  ['Effect', [...all('#effects [data-effect]')], ''],
   ['Hand shape', [...all('[data-hand-model]')], 'hand'],
   ...THINGS.map((thing) => [`${thing.name} skin`, [...all(`[data-skin-of="${thing.id}"]`)], thing.id]),
 ];
@@ -630,7 +643,7 @@ const quiet = (text) => Object.assign(document.createElement('button'), { type: 
   const count = Object.assign(document.createElement('p'), { className: 'small', id: 'swipe-count' });
   const strip = Object.assign(document.createElement('div'), { className: 'strip' });
   const bar = Object.assign(document.createElement('div'), { className: 'panel-top' });
-  const [undo, moreButton, done] = [quiet('Undo'), quiet('More settings'), quiet('Done')];
+  const [undo, moreButton, done] = [quiet('Undo'), quiet('More settings'), quiet('✓ Apply')];
   bar.append(undo, moreButton, done);
   tray.append(name, count, strip, bar);
   const [prev, next] = ['Previous', 'Next'].map((label, index) => {
