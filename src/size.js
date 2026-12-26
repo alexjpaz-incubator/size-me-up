@@ -32,10 +32,20 @@ export function formatLength(meters, unit) {
 
 // An item is { shape: 'box', length, width, height } or { shape: 'cylinder', diameter, height }.
 export function footprint(item) {
+  // A burrito lies down: its "height" is its length along the counter.
+  if (lookOf(item) === 'burrito') return { w: item.height, d: item.diameter, h: item.diameter };
   return item.shape === 'cylinder'
     ? { w: item.diameter, d: item.diameter, h: item.height }
     : { w: item.length, d: item.width, h: item.height };
 }
+
+// How the item is drawn, by shape. It keeps its outside size whatever it looks like. The first is plain.
+export const LOOKS = {
+  box: [{ id: 'plain', name: 'Plain box' }, { id: 'takeout', name: 'Takeout box' }],
+  cylinder: [{ id: 'plain', name: 'Plain cylinder' }, { id: 'deli', name: 'Deli cup' }, { id: 'burrito', name: 'Burrito' }],
+};
+// An item's look, or plain when it names none or one its shape does not have.
+export const lookOf = (item) => (LOOKS[item.shape]?.some((look) => look.id === item.look) ? item.look : 'plain');
 
 export function volume(item) {
   return item.shape === 'cylinder'
@@ -56,20 +66,21 @@ export function formatVolume(cubicMeters) {
 }
 
 const PAPER = 0.0003; // the thickness of a sheet of card or a sticker
-const inches = (l, w, h) => ({ shape: 'box', length: l * 0.0254, width: w * 0.0254, height: h * 0.0254 });
+const inches = (l, w, h) => ({ shape: 'box', length: l * 0.0254, width: w * 0.0254, height: h * 0.0254, look: 'takeout' });
 const sheet = (l, w) => ({ shape: 'box', length: l * 0.0254, width: w * 0.0254, height: PAPER });
-const round = (d, h) => ({ shape: 'cylinder', diameter: d * 0.0254, height: h * 0.0254 });
+const round = (d, h, look) => ({ shape: 'cylinder', diameter: d * 0.0254, height: h * 0.0254, ...(look ? { look } : {}) });
 
 // Outside sizes of common containers. They vary by maker, so these are starting points.
 export const PRESETS = [
   { id: 'meal-22', name: '22 oz meal prep container', item: inches(7.25, 4.75, 1.75) },
   { id: 'meal-28', name: '28 oz meal prep container', item: inches(8.75, 6, 1.5) },
   { id: 'meal-38', name: '38 oz meal prep container', item: inches(8.75, 6, 2.25) },
-  { id: 'deli-8', name: '8 oz deli cup', item: round(4.5, 1.75) },
-  { id: 'deli-16', name: '16 oz deli cup', item: round(4.5, 3) },
-  { id: 'deli-32', name: '32 oz deli cup', item: round(4.5, 5.5) },
+  { id: 'deli-8', name: '8 oz deli cup', item: round(4.5, 1.75, 'deli') },
+  { id: 'deli-16', name: '16 oz deli cup', item: round(4.5, 3, 'deli') },
+  { id: 'deli-32', name: '32 oz deli cup', item: round(4.5, 5.5, 'deli') },
   { id: 'jar-pint', name: 'Pint jar', item: round(3.25, 5.25) },
   { id: 'jar-quart', name: 'Quart jar', item: round(3.75, 7) },
+  { id: 'burrito', name: 'Burrito', item: round(2.75, 6.5, 'burrito') },
   // Paper things lie flat. `with` names the things to show beside one when it is picked: a bank card,
   // since nearly everyone knows its size.
   { id: 'sticker-2', name: 'Sticker, 2 × 2 in', item: sheet(2, 2), with: ['card'] },
@@ -214,7 +225,7 @@ export function fromVolume(cubicMeters, unit) {
 export function scaleToVolume(item, cubicMeters) {
   const factor = Math.cbrt(cubicMeters / volume(item));
   const scaled = { shape: item.shape };
-  for (const key of Object.keys(item)) if (key !== 'shape') scaled[key] = item[key] * factor;
+  for (const key of Object.keys(item)) scaled[key] = typeof item[key] === 'number' ? item[key] * factor : item[key];
   return scaled;
 }
 
@@ -302,7 +313,7 @@ export function arrange(item, things, placement = 'beside', handPose = 'auto', g
   const hand = things.find((thing) => thing.id === 'hand');
   const scale = hand?.scale ?? 1;
   const grippable = item.diameter <= GRIP_MAX * scale && item.height >= GRIP_MIN_HEIGHT * scale;
-  const grip = Boolean(hand) && item.shape === 'cylinder' && handPose !== 'palm' && (handPose === 'grip' || grippable);
+  const grip = Boolean(hand) && item.shape === 'cylinder' && lookOf(item) !== 'burrito' && handPose !== 'palm' && (handPose === 'grip' || grippable);
   const lift = hand && !grip ? hand.h : 0;
   const others = things.filter((thing) => thing.id !== 'hand');
   const total = others.reduce((sum, thing) => sum + thing.w, 0) + 0.01 * Math.max(0, others.length - 1);
@@ -351,7 +362,7 @@ export function sliderRange(unit, meters) {
 // A name to offer for a size being saved: "Cylinder, 22 fl oz".
 export function suggestName(item, volumeUnit = 'floz') {
   if (isFlat(item)) return `Sheet, ${formatLength(item.length, 'in').replace(' in', '')} × ${formatLength(item.width, 'in')}`;
-  const shape = item.shape === 'cylinder' ? 'Cylinder' : 'Box';
+  const shape = { takeout: 'Takeout box', deli: 'Deli cup', burrito: 'Burrito' }[lookOf(item)] ?? (item.shape === 'cylinder' ? 'Cylinder' : 'Box');
   return `${shape}, ${fromVolume(volume(item), volumeUnit)} ${VOLUME_UNITS[volumeUnit].label}`;
 }
 
@@ -370,7 +381,7 @@ export function cleanPresets(saved) {
     return [{
       id: preset.id,
       name: name || suggestName(item),
-      item: Object.fromEntries([['shape', item.shape], ...keys.map((key) => [key, item[key]])]),
+      item: Object.fromEntries([['shape', item.shape], ...keys.map((key) => [key, item[key]]), ...(lookOf(item) !== 'plain' ? [['look', item.look]] : [])]),
       ...(beside.length ? { with: beside } : {}),
     }];
   });

@@ -2,7 +2,7 @@ import { createScene } from './scene.js';
 import { HAND_MODELS, SKINS, STYLES, THEMES, handModelOf, resolveTheme, skinOf } from './themes.js';
 import {
   HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, cleanPresets, describeParts, formatLength, formatSize,
-  fromMeters, fromVolume, isFlat, suggestName,
+  LOOKS, fromMeters, fromVolume, isFlat, lookOf, suggestName,
   keepVolume, parseLength, parseVolume, scaleToVolume, sizedThing, sliderRange, toMeters, volume,
 } from './size.js';
 
@@ -132,7 +132,8 @@ function show({ refit = true } = {}) {
   $('grid-note').textContent = `Each square is ${UNITS[state.unit].gridLabel}.`;
   const holds = fromVolume(state.holds ?? volume(state.item), state.volumeUnit);
   if (document.activeElement !== $('holds')) $('holds').value = holds;
-  $('size-h').textContent = isFlat(state.item) ? 'The sheet' : 'How much it holds';
+  $('size-h').textContent = isFlat(state.item) ? 'The sheet' : 'The item';
+  drawLooks();
   $('holds-part').hidden = isFlat(state.item);
   $('picture-part').hidden = !isFlat(state.item);
   $('picture-choose').textContent = picture ? 'Choose another picture' : 'Choose a picture';
@@ -169,7 +170,7 @@ function setSize(key, meters) {
 
 // Brings the sliders, their readouts and the exact fields in line with the item. `skip` is the control in use.
 function syncSizes(skip) {
-  for (const [key] of FIELDS[state.item.shape]) {
+  for (const [key] of fieldsOf(state.item)) {
     const slider = $(`s-${key}`);
     const range = sliderRange(state.unit, state.item[key]);
     if (slider !== skip) Object.assign(slider, { min: range.min, max: range.max, step: range.step, value: range.value });
@@ -184,7 +185,7 @@ function syncSizes(skip) {
 
 function drawSizes() {
   const unit = UNITS[state.unit];
-  const rows = FIELDS[state.item.shape];
+  const rows = fieldsOf(state.item);
   $('sliders').replaceChildren(...rows.map(([key, label]) => {
     const wrap = document.createElement('label');
     wrap.className = 'slide';
@@ -225,6 +226,29 @@ function drawSizes() {
     return wrap;
   }));
   syncSizes();
+}
+
+// A burrito lies down, so what a cylinder calls its height is the burrito's length.
+const fieldsOf = (item) => (lookOf(item) === 'burrito' ? [['diameter', 'Across'], ['height', 'Length']] : FIELDS[item.shape]);
+
+// The looks the item's shape can take, as chips. Drawn again when the shape changes.
+let looksFor = '';
+function drawLooks() {
+  if (looksFor !== state.item.shape) {
+    looksFor = state.item.shape;
+    $('looks').replaceChildren(...LOOKS[state.item.shape].map((look) => {
+      const button = chip(look.name, { look: look.id });
+      button.addEventListener('click', () => {
+        const was = lookOf(state.item);
+        state.item = { ...state.item, look: look.id };
+        state.preset = '';
+        if ((was === 'burrito') !== (look.id === 'burrito')) drawSizes(); // its sliders change names
+        show();
+      });
+      return button;
+    }));
+  }
+  for (const button of all('[data-look]')) button.setAttribute('aria-pressed', String(button.dataset.look === lookOf(state.item)));
 }
 
 function drawControls() {

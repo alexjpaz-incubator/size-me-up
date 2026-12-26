@@ -30,8 +30,11 @@ try {
   </header>
 
   <section id="panel-size" class="panel" aria-labelledby="size-h" hidden>
-    <div class="panel-top"><h2 id="size-h">How much it holds</h2><button type="button" class="quiet" data-close>Done</button></div>
+    <div class="panel-top"><h2 id="size-h">The item</h2><button type="button" class="quiet" data-close>Done</button></div>
     <div id="holds-part">
+    <h3>How it looks</h3>
+    <div id="looks" class="chips" role="group" aria-label="How the item looks"></div>
+    <h3>How much it holds</h3>
     <div class="row">
       <label class="field"><span>Holds</span>
         <input id="holds" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></label>

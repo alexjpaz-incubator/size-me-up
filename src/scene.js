@@ -2,7 +2,8 @@
 // same row stand on a real counter in AR.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { UNITS, arrange, coverCrop, footprint, formatLength, isFlat } from './size.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { UNITS, arrange, coverCrop, footprint, formatLength, isFlat, lookOf } from './size.js';
 import { handModelOf, resolveTheme, skinOf } from './themes.js';
 import { buildGripHand, buildHand, buildPinchHand } from './hands.js';
 
@@ -185,6 +186,52 @@ function restyle(group, style, ink) {
   }
 }
 
+// The item's shape, centered on the origin, w across, d deep and h tall on the outside whatever its look.
+function itemGeometry(item, look, w, d, h) {
+  if (look === 'burrito') {
+    // Rolled, lying along the counter, its ends tucked round.
+    const radius = Math.min(d, w) / 2;
+    return new THREE.CapsuleGeometry(radius, Math.max(w - radius * 2, 0.0001), 12, 40).rotateZ(Math.PI / 2);
+  }
+  if (look === 'deli') {
+    // A deli cup: narrower at the foot, with a rim the lid snaps onto.
+    const rim = Math.min(h * 0.12, 0.008);
+    const cup = new THREE.CylinderGeometry(w / 2 * 0.965, w / 2 * 0.78, h - rim, 64).translate(0, -rim / 2, 0);
+    const lip = new THREE.CylinderGeometry(w / 2, w / 2, rim, 64).translate(0, h / 2 - rim / 2, 0);
+    return mergeGeometries([cup, lip]);
+  }
+  if (look === 'takeout' && !isFlat(item)) {
+    // A takeout box: round corners, sides leaning in toward the foot, and a lid's rim on top.
+    const rim = Math.min(h * 0.14, 0.008);
+    const tub = (width, depth, tall, foot) => {
+      const r = Math.min(width, depth) * 0.16;
+      const outline = new THREE.Shape();
+      outline.moveTo(-width / 2 + r, -depth / 2);
+      outline.lineTo(width / 2 - r, -depth / 2);
+      outline.quadraticCurveTo(width / 2, -depth / 2, width / 2, -depth / 2 + r);
+      outline.lineTo(width / 2, depth / 2 - r);
+      outline.quadraticCurveTo(width / 2, depth / 2, width / 2 - r, depth / 2);
+      outline.lineTo(-width / 2 + r, depth / 2);
+      outline.quadraticCurveTo(-width / 2, depth / 2, -width / 2, depth / 2 - r);
+      outline.lineTo(-width / 2, -depth / 2 + r);
+      outline.quadraticCurveTo(-width / 2, -depth / 2, -width / 2 + r, -depth / 2);
+      const made = new THREE.ExtrudeGeometry(outline, { depth: tall, bevelEnabled: false, curveSegments: 10 }).rotateX(-Math.PI / 2);
+      // Lean the sides in: full size at the top, `foot` of it at the bottom.
+      const at = made.attributes.position;
+      for (let index = 0; index < at.count; index += 1) {
+        const grow = foot + (1 - foot) * (at.getY(index) / tall);
+        at.setXYZ(index, at.getX(index) * grow, at.getY(index), at.getZ(index) * grow);
+      }
+      made.computeVertexNormals();
+      return made;
+    };
+    const body = tub(w * 0.965, d * 0.965, h - rim, 0.86).translate(0, -h / 2, 0);
+    const lip = tub(w, d, rim, 1).translate(0, h / 2 - rim, 0);
+    return mergeGeometries([body, lip]);
+  }
+  return item.shape === 'cylinder' ? new THREE.CylinderGeometry(w / 2, w / 2, h, 64) : new THREE.BoxGeometry(w, h, d);
+}
+
 export function createScene(canvas, labelLayer) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -245,9 +292,8 @@ export function createScene(canvas, labelLayer) {
   function buildItem(item, unit, picture) {
     const { w, d, h } = footprint(item);
     const tint = colors();
-    const geometry = item.shape === 'cylinder'
-      ? new THREE.CylinderGeometry(w / 2, w / 2, h, 64)
-      : new THREE.BoxGeometry(w, h, d);
+    const look = lookOf(item);
+    const geometry = itemGeometry(item, look, w, d, h);
     const group = new THREE.Group();
     const plain = material(tint.item, { transparent: true, opacity: isFlat(item) ? 0.9 : tint.opacity, depthWrite: false, emissive: tint.glow });
     let faces = plain;
@@ -263,8 +309,8 @@ export function createScene(canvas, labelLayer) {
     edges.position.y = h / 2;
     group.add(solid, edges);
     const size = (meters) => formatLength(meters, unit);
-    const marks = item.shape === 'cylinder'
-      ? [[`Across ${size(w)}`, 0, h, 0], [`H ${size(h)}`, -w / 2, h / 2, 0]]
+    const marks = look === 'burrito' ? [[`L ${size(w)}`, 0, h, 0], [`Across ${size(d)}`, -w / 2, h / 2, 0]]
+      : item.shape === 'cylinder' ? [[`Across ${size(w)}`, 0, h, 0], [`H ${size(h)}`, -w / 2, h / 2, 0]]
       : [[`L ${size(w)}`, 0, 0, d / 2], [`W ${size(d)}`, -w / 2, h, 0], ...(isFlat(item) ? [] : [[`H ${size(h)}`, -w / 2, h / 2, d / 2]])];
     return { group, marks };
   }
