@@ -214,3 +214,12 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 }
 @keyframes pop { from { transform: scale(.9); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #panel-things { animation: none; } }
+/* Find a product: one field, then rows to tap. Each row's small print says how sure its size is. */
+#find { width: 100%; min-height: var(--tap); margin: 4px 0 8px; padding: 0 12px; font-size: 1rem; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 12px; user-select: text; }
+.founds { display: grid; gap: 6px; }
+.found { display: grid; gap: 2px; text-align: left; min-height: var(--tap-min); padding: 8px 12px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); color: var(--text); }
+.found span { font-size: .8rem; opacity: .75; }
+#find-ask { margin: 4px 0; }
+#find-note { margin: 6px 0 0; }
+#found-note { margin: 0 2px 6px; font-size: .8rem; }
+#top.solo #found-note { visibility: hidden; }
