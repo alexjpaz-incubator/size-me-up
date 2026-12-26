@@ -293,11 +293,11 @@ export function createScene(canvas, labelLayer) {
   // What to draw: { item, things (already sized), unit, placement, labels, refit }.
   // refit: false keeps the camera where it is, so a slider shows the item itself growing.
   function update(next) {
-    const { item, things, unit, placement = 'beside', labels: showLabels = true, refit = true, highlight = '' } = next;
+    const { item, things, unit, placement = 'beside', handPose = 'auto', labels: showLabels = true, refit = true, highlight = '' } = next;
     lit = [];
     clear(row);
     clear(ground);
-    const size = arrange(item, things, placement);
+    const size = arrange(item, things, placement, handPose);
     const list = [];
     const built = buildItem(item, unit);
     built.group.position.set(size.item.x, size.item.y, 0);

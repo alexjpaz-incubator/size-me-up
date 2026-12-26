@@ -49,6 +49,15 @@ try {
       <button type="button" data-placement="inside">Inside it</button>
     </div>
     <p id="placement-note" class="small"></p>
+    <div id="pose-row" hidden>
+      <h3>How the hand holds it</h3>
+      <div class="seg" role="group" aria-label="How the hand holds it">
+        <button type="button" data-pose="auto">Auto</button>
+        <button type="button" data-pose="grip">Grip</button>
+        <button type="button" data-pose="palm">Palm</button>
+      </div>
+      <p id="pose-note" class="small"></p>
+    </div>
     <label id="hand-row" class="field" hidden><span id="hand-label"></span>
       <input id="hand" type="number" inputmode="decimal"></label>
   </section>

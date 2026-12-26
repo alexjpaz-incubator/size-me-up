@@ -14,7 +14,8 @@ The picture fills the screen and the controls float on it, upright or on its sid
   and resizes to hold that much; change one size and the others follow. Exact sizes can be typed there too.
 - **Compare** picks true-scale things: a soda can, a hand, a bank card, a phone, a dinner plate, a sheet of
   letter paper. They stand **beside** the item or **inside** it, which shows what fits. Inside, the hand
-  wraps around a cylinder it can grip and carries anything else on its palm. Give your own hand's length
+  wraps around a cylinder it can grip and carries anything else on its palm; Grip or Palm can be chosen
+  by hand for a cylinder. Give your own hand's length
   and the hand becomes yours.
 - **Show** turns the sizes on the picture and the words ("A third as tall as a soda can, and 3 times as
   wide.") on and off, and switches inches and centimeters.

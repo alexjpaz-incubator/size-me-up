@@ -172,6 +172,13 @@ test('inside: the hand grips a cylinder it can hold, and carries the rest on its
   // A puck 3 3/8 in across and 3/4 in tall is narrow enough to grip, but too short: it lies on the palm.
   assert.equal(arrange({ shape: 'cylinder', diameter: 0.0857, height: 0.019 }, [hand], 'inside').things[0].pose, 'palm');
   assert.equal(arrange({ ...cup, height: 0.06 }, [hand], 'inside').things[0].pose, 'grip');
+  // The person can overrule it either way, for a cylinder. A box has nothing to wrap around.
+  const puck = { shape: 'cylinder', diameter: 0.0857, height: 0.019 };
+  assert.equal(arrange(puck, [hand], 'inside', 'grip').things[0].pose, 'grip');
+  assert.equal(arrange(cup, [hand], 'inside', 'palm').things[0].pose, 'palm');
+  assert.equal(arrange(cup, [hand], 'inside', 'palm').item.y, hand.h);
+  assert.equal(arrange(box, [hand], 'inside', 'grip').things[0].pose, 'palm');
+  assert.equal(arrange(cup, [hand], 'beside', 'grip').things[0].pose, 'flat');
 
   const row = arrange(box, [can, hand]);
   assert.deepEqual(row.things.map((t) => t.pose), ['flat', 'flat']);
