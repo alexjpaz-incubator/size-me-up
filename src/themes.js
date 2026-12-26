@@ -76,15 +76,33 @@ export const SKINS = {
     { id: 'silver', name: 'Silver', body: [0xc9ccd1, 0xdfe3ea], metal: true },
     { id: 'stripes', name: 'Stripes', body: [0xffffff, 0xffffff], pattern: 'stripes' },
   ],
+  // The hand's skins go on any of its shapes (HAND_MODELS). `joint` colors its joints and cuff, `glow`
+  // lights them, `dot` is the CSS for a patterned skin's swatch. Patterns here are drawn in hands.js.
   hand: [
     { id: 'plain', name: 'Plain', body: [0xcfc8bd, 0xe6d3bd] },
     { id: 'tone-1', name: 'Tone 1', body: [0xf6d7c0, 0xf6d7c0] },
-    { id: 'tone-2', name: 'Tone 2', body: [0xe0b08c, 0xe0b08c] },
-    { id: 'tone-3', name: 'Tone 3', body: [0xbf8a63, 0xbf8a63] },
-    { id: 'tone-4', name: 'Tone 4', body: [0x8f5e3c, 0x9a6744] },
-    { id: 'tone-5', name: 'Tone 5', body: [0x5c3a26, 0x6e4731] },
-    { id: 'glove', name: 'Glove', body: [0xf2c230, 0xffd84a], rough: 0.5 },
-    { id: 'robot', name: 'Robot', body: [0x8d98a8, 0xaab6c8], metal: true },
+    { id: 'tone-2', name: 'Tone 2', body: [0xe9bd9b, 0xe9bd9b] },
+    { id: 'tone-3', name: 'Tone 3', body: [0xd39d75, 0xd39d75] },
+    { id: 'tone-4', name: 'Tone 4', body: [0xb07a52, 0xb47e56] },
+    { id: 'tone-5', name: 'Tone 5', body: [0x8a5a3a, 0x966442] },
+    { id: 'tone-6', name: 'Tone 6', body: [0x5c3a26, 0x6e4731] },
+    { id: 'glove', name: 'Yellow glove', body: [0xf2c230, 0xffd84a], rough: 0.35 },
+    { id: 'glove-blue', name: 'Blue glove', body: [0x3f7fd6, 0x5c9bf0], rough: 0.35 },
+    { id: 'glove-pink', name: 'Pink glove', body: [0xf07aa6, 0xff94bb], rough: 0.35 },
+    { id: 'glove-green', name: 'Green glove', body: [0x3fae7a, 0x58cf95], rough: 0.35 },
+    { id: 'glove-black', name: 'Black glove', body: [0x26282d, 0x4a4e58], rough: 0.3 },
+    { id: 'robot', name: 'Steel robot', body: [0x8d98a8, 0xaab6c8], metal: true, glow: [0x2fb8ff, 0x5cd0ff] },
+    { id: 'robot-copper', name: 'Copper robot', body: [0xb8724a, 0xd08a60], metal: true, glow: [0x4fe0a0, 0x6ff0b8] },
+    { id: 'robot-black', name: 'Black robot', body: [0x30343c, 0x525866], metal: true, glow: [0xff4a3d, 0xff6a5e] },
+    { id: 'robot-white', name: 'White robot', body: [0xe9edf2, 0xf2f5f9], rough: 0.25, joint: [0x30343c, 0x525866], glow: [0xffa51f, 0xffb84a] },
+    { id: 'robot-gold', name: 'Gold robot', body: [0xc9a13a, 0xe6c05a], metal: true, joint: [0x6b5320, 0x8a6c2a] },
+    { id: 'wood', name: 'Wood', body: [0xd2a76f, 0xd2a76f], pattern: 'wood', joint: [0x9a6a3a, 0x9a6a3a], dot: 'linear-gradient(90deg, #d2a76f 40%, #b98a52 40% 55%, #d2a76f 55%)' },
+    { id: 'walnut', name: 'Walnut', body: [0x6b452b, 0x6b452b], pattern: 'walnut', joint: [0x3d2616, 0x3d2616], dot: 'linear-gradient(90deg, #6b452b 40%, #4a2d1a 40% 55%, #6b452b 55%)' },
+    { id: 'mitt-quilt', name: 'Oven mitt', body: [0xd9483b, 0xd9483b], pattern: 'quilt', rough: 0.95, joint: [0xf4e6d8, 0xf4e6d8], dot: 'repeating-linear-gradient(45deg, #d9483b 0 4px, #ffd9d2 4px 5px)' },
+    { id: 'mitt-stripes', name: 'Striped mitten', body: [0x2f5d9f, 0x2f5d9f], pattern: 'stripes', rough: 0.95, joint: [0x2f5d9f, 0x2f5d9f], dot: 'repeating-linear-gradient(0deg, #f4f1ea 0 3px, #2f5d9f 3px 6px)' },
+    { id: 'mitt-dots', name: 'Dotted mitten', body: [0x2f8a57, 0x2f8a57], pattern: 'dots', rough: 0.95, joint: [0xf4f1ea, 0xf4f1ea], dot: 'radial-gradient(circle, #f4f1ea 30%, #2f8a57 32%)' },
+    { id: 'mitt-knit', name: 'Knitted mitten', body: [0x8f97a3, 0x8f97a3], pattern: 'knit', rough: 1, joint: [0x5f6772, 0x5f6772], dot: 'repeating-linear-gradient(60deg, #8f97a3 0 3px, #c9cfd8 3px 5px)' },
+    { id: 'mitt-wool', name: 'Red wool mitten', body: [0xb5303a, 0xcf4852], rough: 1, joint: [0xf4f1ea, 0xf4f1ea] },
   ],
   card: [
     { id: 'teal', name: 'Teal', body: [0x2f6f8f, 0x35b8c6] },
@@ -113,3 +131,14 @@ export const SKINS = {
 
 // The chosen skin of a thing, or its first when the choice is missing or no longer exists.
 export const skinOf = (thingId, chosen) => SKINS[thingId].find((skin) => skin.id === chosen?.[thingId]) ?? SKINS[thingId][0];
+
+// The shapes the hand comes in (hands.js builds them). The first is the one it starts with.
+export const HAND_MODELS = [
+  { id: 'jointed', name: 'Jointed' },
+  { id: 'paddle', name: 'Simple' },
+  { id: 'mitten', name: 'Mitten' },
+  { id: 'blocky', name: 'Blocky' },
+  { id: 'cutout', name: 'Paper' },
+  { id: 'bones', name: 'Bones' },
+];
+export const handModelOf = (id) => HAND_MODELS.find((model) => model.id === id) ?? HAND_MODELS[0];

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SKINS, STYLES, THEMES, resolveTheme, skinOf } from '../src/themes.js';
+import { HAND_MODELS, SKINS, STYLES, THEMES, handModelOf, resolveTheme, skinOf } from '../src/themes.js';
 import { THINGS } from '../src/size.js';
 
 const luminance = (hex) => {
@@ -56,4 +56,18 @@ test('every thing has skins, and a missing choice gives the first', () => {
   }
   assert.deepEqual(Object.keys(SKINS).sort(), THINGS.map((thing) => thing.id).sort());
   assert.equal(STYLES[0].id, 'real');
+});
+
+test('the hand comes in shapes, and a missing choice gives the first', () => {
+  assert.ok(HAND_MODELS.length >= 6);
+  assert.equal(new Set(HAND_MODELS.map((model) => model.id)).size, HAND_MODELS.length);
+  assert.equal(handModelOf('bones').id, 'bones');
+  assert.equal(handModelOf('gone'), HAND_MODELS[0]);
+  assert.equal(handModelOf(undefined), HAND_MODELS[0]);
+});
+
+test('hand skins keep the ids people already chose, and patterned ones have a swatch', () => {
+  const ids = SKINS.hand.map((skin) => skin.id);
+  for (const kept of ['plain', 'tone-1', 'tone-5', 'glove', 'robot']) assert.ok(ids.includes(kept), kept);
+  for (const skin of SKINS.hand) if (skin.pattern) assert.ok(skin.dot, skin.id);
 });

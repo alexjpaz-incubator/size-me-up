@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { UNITS, arrange, footprint, formatLength } from './size.js';
-import { resolveTheme, skinOf } from './themes.js';
+import { handModelOf, resolveTheme, skinOf } from './themes.js';
+import { buildGripHand, buildHand } from './hands.js';
 
 // The picture's colors come from the theme (themes.js); `night` picks the lighter of a [day, night] pair.
 let palette = resolveTheme('light').scene;
@@ -83,51 +84,6 @@ const BUILDERS = {
     group.add(body, top, bottom);
     return group;
   },
-  // A right hand, palm down, fingers pointing away. Plain gray on purpose: it stands for anyone's hand.
-  hand(look) {
-    const group = new THREE.Group();
-    const skin = surface(look);
-    const thick = 0.024;
-    // The palm from above, with round corners, then given its thickness.
-    const outline = new THREE.Shape();
-    const [w, l, r] = [0.082, 0.105, 0.016];
-    outline.moveTo(-w / 2 + r, -l / 2);
-    outline.lineTo(w / 2 - r, -l / 2);
-    outline.quadraticCurveTo(w / 2, -l / 2, w / 2, -l / 2 + r);
-    outline.lineTo(w / 2, l / 2 - r);
-    outline.quadraticCurveTo(w / 2, l / 2, w / 2 - r, l / 2);
-    outline.lineTo(-w / 2 + r, l / 2);
-    outline.quadraticCurveTo(-w / 2, l / 2, -w / 2, l / 2 - r);
-    outline.lineTo(-w / 2, -l / 2 + r);
-    outline.quadraticCurveTo(-w / 2, -l / 2, -w / 2 + r, -l / 2);
-    const palm = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(outline, { depth: thick - 0.01, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.005, bevelSegments: 4 }),
-      skin,
-    );
-    palm.rotation.x = -Math.PI / 2;
-    palm.position.set(0.009, 0.005, 0.042);
-    group.add(palm);
-    const finger = (length, x, z, angle = 0, radius = 0.0095) => {
-      const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length - radius * 2, 6, 14), skin);
-      mesh.rotation.set(Math.PI / 2, 0, 0);
-      mesh.scale.z = 0.02 / (radius * 2); // flatter than it is wide (z is up after the turn)
-      const holder = new THREE.Group();
-      mesh.position.z = -length / 2;
-      holder.add(mesh);
-      holder.position.set(x, 0.011, z);
-      holder.rotation.y = angle;
-      group.add(holder);
-    };
-    finger(0.072, -0.021, -0.008);
-    finger(0.084, -0.001, -0.008);
-    finger(0.076, 0.019, -0.008);
-    finger(0.06, 0.039, -0.006);
-    finger(0.07, -0.026, 0.07, 0.7, 0.011); // thumb
-    group.position.z = 0.0025;
-    const wrap = new THREE.Group();
-    wrap.add(group);
-    return wrap;
-  },
   card(skin) {
     const group = new THREE.Group();
     const card = new THREE.Mesh(new THREE.BoxGeometry(0.0856, 0.0008, 0.054), surface(skin));
@@ -193,52 +149,6 @@ function restyle(group, style, ink) {
       mesh.material = new THREE.MeshStandardMaterial({ color: color.clone().lerp(new THREE.Color(night ? 0xffffff : 0xf2ede4), 0.55), roughness: 1 });
     }
   }
-}
-
-// A hand wrapped around an upright cylinder of this radius: the palm against its side, the fingers going
-// one way around and the thumb the other. Built from short straight pieces that each lie against the side,
-// so around a wide cylinder the hand opens out, as a real one does.
-function buildGrip(radius, height, scale, look) {
-  const group = new THREE.Group();
-  const skin = surface(look);
-  const around = Math.max(radius, 0.018);
-  const breadth = 0.082 * scale;
-  const thick = 0.022 * scale;
-  const middle = Math.max(height / 2, breadth / 2 + 0.002);
-  // A piece lying against the side at angle `a` around the cylinder, `r` from its middle line.
-  const put = (mesh, a, r, y) => {
-    const holder = new THREE.Group();
-    holder.add(mesh);
-    holder.position.set(Math.sin(a) * r, y, Math.cos(a) * r);
-    holder.rotation.y = a;
-    group.add(holder);
-  };
-  // Lays pieces end to end from angle `from`, turning `turn` (1 or -1). Returns the angle it ends at.
-  const chain = (lengths, from, turn, r, y, make) => {
-    let a = from;
-    for (const length of lengths) {
-      const step = Math.min(length / r, 1.1);
-      put(make(length), a + (turn * step) / 2, r, y);
-      a += turn * step;
-    }
-    return a;
-  };
-  const palmStart = Math.PI * 0.95;
-  const slab = (length) => new THREE.Mesh(new THREE.BoxGeometry(length * 1.25, breadth, thick), skin);
-  const palmEnd = chain(Array(8).fill((0.1 * scale) / 8), palmStart, -1, around + thick / 2, middle, slab);
-  const bone = (r) => (length) => {
-    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(length - r, 0.001), 6, 12), skin);
-    mesh.rotation.z = Math.PI / 2;
-    return mesh;
-  };
-  [0.072, 0.084, 0.076, 0.06].forEach((length, index) => {
-    const r = 0.0095 * scale;
-    const parts = [0.45, 0.3, 0.25].map((share) => share * length * scale);
-    chain(parts, palmEnd, -1, around + r, middle + (1.5 - index) * 0.0205 * scale, bone(r));
-  });
-  const thumb = 0.011 * scale;
-  chain([0.036 * scale, 0.03 * scale], palmStart, 1, around + thumb, middle + 0.02 * scale, bone(thumb));
-  return group;
 }
 
 export function createScene(canvas, labelLayer) {
@@ -382,6 +292,7 @@ export function createScene(canvas, labelLayer) {
   function update(next) {
     const { item, things, unit, placement = 'beside', handPose = 'auto', labels: showLabels = true, refit = true, highlight = '' } = next;
     const { skins = {}, style = 'real' } = next;
+    const handModel = handModelOf(next.handModel).id;
     lit = [];
     clear(row);
     clear(ground);
@@ -398,10 +309,10 @@ export function createScene(canvas, labelLayer) {
       let group;
       let top = thing.h;
       if (place.pose === 'grip') {
-        group = buildGrip(item.diameter / 2, item.height, thing.scale ?? 1, skinOf('hand', skins));
+        group = buildGripHand(handModel, item.diameter / 2, item.height, thing.scale ?? 1, skinOf('hand', skins), night);
         top = Math.max(item.height, 0.09 * (thing.scale ?? 1));
       } else {
-        group = BUILDERS[thing.id](skinOf(thing.id, skins));
+        group = thing.id === 'hand' ? buildHand(handModel, skinOf('hand', skins), night) : BUILDERS[thing.id](skinOf(thing.id, skins));
         if (thing.scale) group.scale.setScalar(thing.scale);
       }
       restyle(group, style, thing.ink[night ? 1 : 0]);
