@@ -668,6 +668,18 @@ $('scenes').append(...SCENES.map((scene) => {
   });
   return button;
 }));
+// The drawer shows one area at a time: whole ready-made pictures, or ways to see the size on screen.
+const AREA_NOTES = { scenes: 'A whole picture: a size and something to compare it with.', comparisons: 'The size on screen, compared another way.' };
+function showArea(area) {
+  for (const button of all('[data-area]')) button.setAttribute('aria-pressed', String(button.dataset.area === area));
+  $('scenes').hidden = area !== 'scenes';
+  $('comparisons').hidden = area !== 'comparisons';
+  $('area-note').textContent = AREA_NOTES[area];
+  measure();
+}
+for (const button of all('[data-area]')) button.addEventListener('click', () => showArea(button.dataset.area));
+$('area-note').textContent = AREA_NOTES.scenes;
+
 function drawScenes() {
   const at = COMPARISONS[comparisonAt(state)]?.id;
   for (const button of all('[data-comparison]')) button.setAttribute('aria-pressed', String(button.dataset.comparison === at));

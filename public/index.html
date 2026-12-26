@@ -60,10 +60,13 @@ try {
 
   <section id="panel-scenes" class="panel" aria-labelledby="scenes-h" hidden>
     <div class="panel-top"><h2 id="scenes-h">Scenes</h2><button type="button" class="quiet" data-close>Done</button></div>
-    <h3>Ready-made</h3>
+    <div class="seg" role="group" aria-label="Which scenes">
+      <button type="button" data-area="scenes" aria-pressed="true">Presets</button>
+      <button type="button" data-area="comparisons" aria-pressed="false">This size</button>
+    </div>
     <div id="scenes" class="strip"></div>
-    <h3>This size</h3>
-    <div id="comparisons" class="strip"></div>
+    <div id="comparisons" class="strip" hidden></div>
+    <p id="area-note" class="small"></p>
   </section>
 
   <section id="panel-things" class="panel" aria-labelledby="things-h" hidden>
