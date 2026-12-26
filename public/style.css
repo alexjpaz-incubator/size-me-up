@@ -195,3 +195,6 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 
 .top-chip.round { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
 .top-chip.round[aria-expanded="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+/* Settings is a quiet gear at the far end of the row, away from Compare. */
+.tool.gear { margin-left: auto; color: var(--muted); }
