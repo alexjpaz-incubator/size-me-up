@@ -1,6 +1,7 @@
 import { createScene } from './scene.js';
 import {
-  HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, describeParts, formatLength, fromMeters, fromVolume,
+  HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, arrange, cleanPresets, describeParts, formatLength, formatSize,
+  fromMeters, fromVolume, suggestName,
   keepVolume, parseLength, parseVolume, scaleToVolume, sizedThing, sliderRange, toMeters, volume,
 } from './size.js';
 
@@ -29,12 +30,13 @@ const initial = {
   words: true,
   theme: 'auto', // or 'light', 'dark'
   handPose: 'auto', // or 'grip', 'palm': how the hand holds the item when things are inside
+  presets: null, // the person's own list of common sizes; null means the built-in one
 };
 
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE));
-    if (saved?.item?.shape in FIELDS && saved.unit in UNITS) return { ...initial, ...saved };
+    if (saved?.item?.shape in FIELDS && saved.unit in UNITS) return { ...initial, ...saved, presets: cleanPresets(saved.presets) };
   } catch { /* nothing saved, or storage is off */ }
   return structuredClone(initial);
 }
@@ -126,6 +128,7 @@ function syncSizes(skip) {
     if (field !== skip && field !== document.activeElement) field.value = fromMeters(state.item[key], state.unit);
   }
   for (const chip of all('[data-preset]')) chip.setAttribute('aria-pressed', String(chip.dataset.preset === state.preset));
+  $('preset-name').placeholder = suggestName(state.item, state.volumeUnit);
 }
 
 function drawSizes() {
@@ -190,6 +193,7 @@ function drawControls() {
   $('hand').value = fromMeters(state.hand, state.unit);
   $('hand').step = UNITS[state.unit].step;
   $('hand-label').textContent = `Your hand, wrist to fingertip (${UNITS[state.unit].label})`;
+  drawPresets();
   drawSizes();
 }
 
@@ -200,19 +204,107 @@ const chip = (text, data) => {
   return button;
 };
 
-$('presets').append(...PRESETS.map((preset) => {
-  const button = chip(preset.name.replace(' container', ''), { preset: preset.id });
-  button.addEventListener('click', () => {
-    if (preset.item.shape !== state.item.shape) state.other = state.item;
-    state.item = { ...preset.item };
-    state.preset = preset.id;
-    state.holds = null;
-    drawControls();
-    show();
-    button.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  });
-  return button;
-}));
+// --- Common sizes: the built-in list until the person changes it, then their own ---
+
+const presets = () => state.presets ?? PRESETS;
+let removed = null; // the size last deleted, and where it was, for Undo
+
+function usePreset(preset) {
+  if (preset.item.shape !== state.item.shape) state.other = state.item;
+  state.item = { ...preset.item };
+  state.preset = preset.id;
+  state.holds = null;
+  drawControls();
+  show();
+}
+
+function drawPresets() {
+  const edit = chip('Edit', {});
+  edit.setAttribute('aria-label', 'Edit the common sizes');
+  edit.classList.add('edit');
+  edit.setAttribute('aria-expanded', String(!$('panel-presets').hidden));
+  edit.dataset.open = 'panel-presets';
+  edit.addEventListener('click', () => openPanel('panel-presets'));
+  $('presets').replaceChildren(...presets().map((preset) => {
+    const button = chip(preset.name.replace(' container', ''), { preset: preset.id });
+    button.setAttribute('aria-pressed', String(preset.id === state.preset));
+    button.addEventListener('click', () => {
+      usePreset(preset);
+      button.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    });
+    return button;
+  }));
+  $('presets').prepend(edit); // first, so it is in view without scrolling
+
+  $('preset-name').placeholder = suggestName(state.item, state.volumeUnit);
+  $('preset-list').replaceChildren(...presets().map((preset) => {
+    const row = document.createElement('li');
+    const name = Object.assign(document.createElement('input'), { type: 'text', value: preset.name, maxLength: 40 });
+    name.setAttribute('aria-label', `Name of ${preset.name}`);
+    name.addEventListener('change', () => change((list) => {
+      list.find((one) => one.id === preset.id).name = name.value.trim() || suggestName(preset.item, state.volumeUnit);
+    }));
+    const size = Object.assign(document.createElement('span'), { className: 'small', textContent: formatSize(preset.item, state.unit) });
+    const act = (text, label, run) => {
+      const button = Object.assign(document.createElement('button'), { type: 'button', className: 'quiet', textContent: text });
+      button.setAttribute('aria-label', `${label} ${preset.name}`);
+      button.addEventListener('click', run);
+      return button;
+    };
+    const buttons = document.createElement('div');
+    buttons.className = 'acts';
+    buttons.append(
+      act('Show', 'Show', () => usePreset(preset)),
+      act('Set to current', 'Set to the current size:', () => change((list) => {
+        list.find((one) => one.id === preset.id).item = { ...state.item };
+        state.preset = preset.id;
+      })),
+      act('Delete', 'Delete', () => change((list) => {
+        const at = list.findIndex((one) => one.id === preset.id);
+        removed = { preset: list[at], at };
+        list.splice(at, 1);
+      }, true)),
+    );
+    row.append(name, size, buttons);
+    return row;
+  }));
+  $('preset-undo').hidden = removed === null;
+  if (removed) $('preset-undone').textContent = `Deleted ${removed.preset.name}.`;
+  $('preset-reset').hidden = state.presets === null;
+}
+
+// Changes the person's list (a copy of the built-in one, the first time) and redraws it.
+function change(run, keepRemoved = false) {
+  const list = structuredClone(presets());
+  if (!keepRemoved) removed = null;
+  run(list);
+  state.presets = list;
+  drawPresets();
+  measure();
+  save();
+}
+
+$('preset-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const name = $('preset-name').value.trim() || suggestName(state.item, state.volumeUnit);
+  const id = `mine-${Date.now().toString(36)}`;
+  change((list) => list.unshift({ id, name: name.slice(0, 40), item: { ...state.item } }));
+  state.preset = id;
+  $('preset-name').value = '';
+  drawPresets();
+  save();
+});
+$('preset-undo-button').addEventListener('click', () => {
+  const { preset, at } = removed;
+  change((list) => list.splice(at, 0, preset));
+});
+$('preset-reset').addEventListener('click', () => {
+  state.presets = null;
+  removed = null;
+  drawPresets();
+  measure();
+  save();
+});
 
 $('things').append(...THINGS.map((thing) => {
   const button = chip(thing.name, { thing: thing.id });

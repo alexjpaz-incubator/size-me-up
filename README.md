@@ -10,6 +10,8 @@ The picture fills the screen and the controls float on it, upright or on its sid
 - **Always there:** a strip of common sizes to scroll through, Box or Cylinder, and a slider for each size
   (length, width, height, or across and height). The camera holds still while a slider moves, so the item
   is seen growing.
+- **Edit**, at the start of the strip, opens the list: save the size on screen under a name, rename one,
+  set one to the current size, delete one (with Undo), or go back to the original list. Kept in the browser.
 - **Holds** sizes it by volume: type `22oz`, `650 ml`, `1.5 L` or `2 cups`. The shape keeps its proportions
   and resizes to hold that much; change one size and the others follow. Exact sizes can be typed there too.
 - **Compare** picks true-scale things: a soda can, a hand, a bank card, a phone, a dinner plate, a sheet of

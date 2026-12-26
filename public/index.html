@@ -80,6 +80,19 @@ try {
     <p id="ar-note" class="small" hidden>To see it on your counter through the camera, open this in Chrome on an Android phone.</p>
   </section>
 
+  <section id="panel-presets" class="panel" aria-labelledby="presets-h" hidden>
+    <div class="panel-top"><h2 id="presets-h">Common sizes</h2><button type="button" class="quiet" data-close>Done</button></div>
+    <form id="preset-form" class="row">
+      <label class="field"><span>Save the size on screen as</span>
+        <input id="preset-name" type="text" maxlength="40" autocomplete="off" enterkeyhint="done"></label>
+      <button type="submit" class="main add">Save</button>
+    </form>
+    <p id="preset-undo" class="undo" hidden><span id="preset-undone"></span><button id="preset-undo-button" type="button" class="quiet">Undo</button></p>
+    <ul id="preset-list"></ul>
+    <button id="preset-reset" type="button" class="tool wide" hidden>Go back to the original list</button>
+    <p class="small">Kept on this phone only.</p>
+  </section>
+
   <div id="dock">
     <div id="presets" class="strip" role="group" aria-label="Common sizes"></div>
     <div class="row">

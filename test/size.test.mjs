@@ -209,3 +209,25 @@ test('the words come in pieces that can be colored and tapped', async () => {
   assert.equal(describeParts(item, hand, 'inside', 'palm').filter((part) => part.kind === 'thing').length, 1);
   for (const thing of THINGS) assert.match(thing.ink.join(), /^#[0-9a-f]{6},#[0-9a-f]{6}$/);
 });
+
+test('the person\'s own sizes are named, listed and checked', async () => {
+  const { cleanPresets, formatSize, suggestName } = await import('../src/size.js');
+  const cup = { shape: 'cylinder', diameter: 0.1143, height: 0.0762 };
+  assert.equal(suggestName(cup), 'Cylinder, 26.4 fl oz');
+  assert.equal(suggestName(PRESETS[0].item, 'ml'), 'Box, 988 mL');
+  assert.equal(formatSize(PRESETS[0].item, 'in'), '7 1/4 × 4 3/4 × 1 3/4 in');
+  assert.equal(formatSize(cup, 'cm'), '11.4 × 7.6 cm');
+  assert.equal(cleanPresets(undefined), null);
+  assert.equal(cleanPresets('x'), null);
+  assert.deepEqual(cleanPresets([]), []);
+  assert.deepEqual(cleanPresets(PRESETS), PRESETS);
+  const mixed = cleanPresets([
+    { id: 'a', name: '  My jar  ', item: { ...cup, extra: 1 } },
+    { id: 'b', name: '', item: cup },
+    { id: 'c', name: 'Broken', item: { shape: 'box', length: 0.1, width: -1, height: 0.1 } },
+    { id: 'd', name: 'No shape', item: { length: 0.1 } },
+    { name: 'No id', item: cup },
+    null,
+  ]);
+  assert.deepEqual(mixed, [{ id: 'a', name: 'My jar', item: cup }, { id: 'b', name: 'Cylinder, 26.4 fl oz', item: cup }]);
+});
