@@ -99,6 +99,71 @@ export const THEMES = [
     },
     scene: { bg: 0x1d0f1e, grid: 0x3a1d35, gridBold: 0x6b3550, item: 0xff8a4c, edge: 0xffd1a8, glow: 0x5a1f00, opacity: 0.5 },
   },
+  // Sunset's family: a deep sky in one hue, a glow in another.
+  {
+    id: 'dawn', name: 'Dawn', night: true, swatch: ['#1e1016', '#ff668c'],
+    css: {
+      bg: '#1e1016', surface: '#2b171f', tint: '#482332', text: '#ffe5ec', muted: '#d2acb6', line: '#462533', 'line-strong': '#9f7586',
+      accent: '#ff668c', 'accent-ink': '#240009', warn: '#ffd166', bad: '#ffb0a8', glass: '#2b171fe6',
+    },
+    scene: { bg: 0x1e1016, grid: 0x3a1d29, gridBold: 0x6a344b, item: 0xff527d, edge: 0xffadc2, glow: 0x5c0017, opacity: 0.5 },
+  },
+  {
+    id: 'dusk', name: 'Dusk', night: true, swatch: ['#16101e', '#d966ff'],
+    css: {
+      bg: '#16101e', surface: '#1f172b', tint: '#322348', text: '#f9e5ff', muted: '#c9acd2', line: '#332546', 'line-strong': '#86759f',
+      accent: '#d966ff', 'accent-ink': '#1b0024', warn: '#ffd166', bad: '#ffb0a8', glass: '#1f172be6',
+    },
+    scene: { bg: 0x16101e, grid: 0x291d3a, gridBold: 0x4b346a, item: 0xd452ff, edge: 0xebadff, glow: 0x45005c, opacity: 0.5 },
+  },
+  {
+    id: 'twilight', name: 'Twilight', night: true, swatch: ['#10111e', '#ff66cc'],
+    css: {
+      bg: '#10111e', surface: '#17192b', tint: '#232648', text: '#ffe5f6', muted: '#d2acc6', line: '#252846', 'line-strong': '#75789f',
+      accent: '#ff66cc', 'accent-ink': '#240018', warn: '#ffd166', bad: '#ffb0a8', glass: '#17192be6',
+    },
+    scene: { bg: 0x10111e, grid: 0x1d1f3a, gridBold: 0x34396a, item: 0xff52c5, edge: 0xffade4, glow: 0x5c003d, opacity: 0.5 },
+  },
+  {
+    id: 'ember', name: 'Ember', night: true, swatch: ['#1e1210', '#ff7a66'],
+    css: {
+      bg: '#1e1210', surface: '#2b1a17', tint: '#482823', text: '#ffe9e5', muted: '#d2b1ac', line: '#462a25', 'line-strong': '#9f7a75',
+      accent: '#ff7a66', 'accent-ink': '#240500', warn: '#ffd166', bad: '#ffb0a8', glass: '#2b1a17e6',
+    },
+    scene: { bg: 0x1e1210, grid: 0x3a211d, gridBold: 0x6a3b34, item: 0xff6952, edge: 0xffb8ad, glow: 0x5c0c00, opacity: 0.5 },
+  },
+  {
+    id: 'golden', name: 'Golden hour', night: true, swatch: ['#1e1610', '#ffd666'],
+    css: {
+      bg: '#1e1610', surface: '#2b2017', tint: '#483423', text: '#fff8e5', muted: '#d2c8ac', line: '#463425', 'line-strong': '#9f8875',
+      accent: '#ffd666', 'accent-ink': '#241a00', warn: '#ffd166', bad: '#ffb0a8', glass: '#2b2017e6',
+    },
+    scene: { bg: 0x1e1610, grid: 0x3a2a1d, gridBold: 0x6a4d34, item: 0xffd152, edge: 0xffe9ad, glow: 0x5c4300, opacity: 0.5 },
+  },
+  {
+    id: 'aurora', name: 'Aurora', night: true, swatch: ['#101c1e', '#66ffb3'],
+    css: {
+      bg: '#101c1e', surface: '#17282b', tint: '#234248', text: '#e5fff2', muted: '#acd2bf', line: '#254046', 'line-strong': '#75989f',
+      accent: '#66ffb3', 'accent-ink': '#002412', warn: '#ffd166', bad: '#ffb0a8', glass: '#17282be6',
+    },
+    scene: { bg: 0x101c1e, grid: 0x1d353a, gridBold: 0x34616a, item: 0x52ffa8, edge: 0xadffd6, glow: 0x005c2e, opacity: 0.5 },
+  },
+  {
+    id: 'lagoon', name: 'Lagoon', night: true, swatch: ['#10161e', '#66f2ff'],
+    css: {
+      bg: '#10161e', surface: '#171f2b', tint: '#233248', text: '#e5fdff', muted: '#accfd2', line: '#253346', 'line-strong': '#75869f',
+      accent: '#66f2ff', 'accent-ink': '#002124', warn: '#ffd166', bad: '#ffb0a8', glass: '#171f2be6',
+    },
+    scene: { bg: 0x10161e, grid: 0x1d293a, gridBold: 0x344b6a, item: 0x52f1ff, edge: 0xadf8ff, glow: 0x00545c, opacity: 0.5 },
+  },
+  {
+    id: 'afterglow', name: 'Afterglow', night: true, swatch: ['#13101e', '#ff9466'],
+    css: {
+      bg: '#13101e', surface: '#1c172b', tint: '#2c2348', text: '#ffede5', muted: '#d2b8ac', line: '#2e2546', 'line-strong': '#7f759f',
+      accent: '#ff9466', 'accent-ink': '#240b00', warn: '#ffd166', bad: '#ffb0a8', glass: '#1c172be6',
+    },
+    scene: { bg: 0x13101e, grid: 0x241d3a, gridBold: 0x42346a, item: 0xff8652, edge: 0xffc6ad, glow: 0x5c1c00, opacity: 0.5 },
+  },
 ];
 
 // The theme to draw with. `prefersDark` settles Auto.

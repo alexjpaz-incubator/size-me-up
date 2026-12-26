@@ -123,7 +123,6 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 /* Over the camera. Night colors, whatever the phone's setting: they read on any kitchen. */
 #ar-overlay { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: calc(16px + var(--safe-t)) 16px calc(16px + var(--safe-b)); pointer-events: none; }
 #ar-hint, .ar-bar { background: #191b22e6; color: #e9ebf0; border-radius: 20px; padding: 12px 16px; margin: 0; pointer-events: auto; }
-#ar { flex: 1.5; }
 .ar-foot { display: grid; gap: 10px; }
 .ar-tools { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
 .ar-tools .chip { min-height: var(--tap-min); min-width: var(--tap-min); font-size: 1rem; background: #191b22e6; color: #e9ebf0; border-color: #ffffff55; }
@@ -160,3 +159,8 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 
 /* While one thing is shown by itself in Settings, the words about the item step out of the way. */
 #top.solo #compare, #top.solo #grid-note { visibility: hidden; }
+
+/* Compare and On my counter are round icon buttons at the ends of the bottom row; Settings takes the rest. */
+.tool.icon { flex: none; align-self: center; width: var(--tap); height: var(--tap); min-height: 0; padding: 0; display: grid; place-items: center; position: relative; overflow: visible; }
+.tool.icon[hidden] { display: none; }
+.tool.icon .count { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: 12px; line-height: 20px; font-weight: 700; }
