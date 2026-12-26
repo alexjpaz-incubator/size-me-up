@@ -214,7 +214,7 @@ test('the person\'s own sizes are named, listed and checked', async () => {
   const { cleanPresets, formatSize, suggestName } = await import('../src/size.js');
   const cup = { shape: 'cylinder', diameter: 0.1143, height: 0.0762 };
   assert.equal(suggestName(cup), 'Cylinder, 26.4 fl oz');
-  assert.equal(suggestName(PRESETS[0].item, 'ml'), 'Box, 988 mL');
+  assert.equal(suggestName(PRESETS[0].item, 'ml'), 'Takeout box, 988 mL');
   assert.equal(formatSize(PRESETS[0].item, 'in'), '7 1/4 × 4 3/4 × 1 3/4 in');
   assert.equal(formatSize(cup, 'cm'), '11.4 × 7.6 cm');
   assert.equal(cleanPresets(undefined), null);
@@ -283,4 +283,22 @@ test('the burrito is a thing to compare with, lying down', () => {
   const burrito = THINGS.find((thing) => thing.id === 'burrito');
   assert.ok(burrito.flat);
   assert.equal(compare(PRESETS[0].item, burrito), 'About as long as a burrito, and 1.5 times as wide.');
+});
+
+test('an item keeps its look through resizing, and a burrito lies down', async () => {
+  const { LOOKS, lookOf, scaleToVolume, keepVolume, cleanPresets, arrange, sizedThing } = await import('../src/size.js');
+  const cup = PRESETS.find((preset) => preset.id === 'deli-16').item;
+  assert.equal(lookOf(cup), 'deli');
+  assert.equal(lookOf({ ...cup, look: 'takeout' }), 'plain'); // not a look a cylinder has
+  assert.equal(lookOf({ shape: 'box', length: 1, width: 1, height: 1 }), 'plain');
+  assert.equal(scaleToVolume(cup, 0.001).look, 'deli');
+  assert.ok(Number.isFinite(scaleToVolume(cup, 0.001).diameter));
+  assert.equal(keepVolume(cup, 'height', 0.001).look, 'deli');
+  assert.deepEqual(cleanPresets(PRESETS), PRESETS);
+  for (const shape of ['box', 'cylinder']) assert.equal(LOOKS[shape][0].id, 'plain');
+  const burrito = PRESETS.find((preset) => preset.id === 'burrito').item;
+  assert.deepEqual(footprint(burrito), { w: burrito.height, d: burrito.diameter, h: burrito.diameter });
+  // Too long a thing to wrap a hand around the way a cup is: it rides on the palm.
+  const hand = sizedThing(THINGS.find((thing) => thing.id === 'hand'));
+  assert.equal(arrange(burrito, [hand], 'inside', 'grip').things[0].pose, 'palm');
 });
