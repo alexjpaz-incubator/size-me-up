@@ -28,17 +28,8 @@
     <p id="compare-empty" class="small" hidden>Choose something below to compare it with.</p>
   </section>
 
-  <section aria-labelledby="things-h">
-    <h2 id="things-h">Next to</h2>
-    <div id="things" class="chips"></div>
-    <label id="hand-row" class="field wide" hidden><span id="hand-label"></span>
-      <input id="hand" type="number" inputmode="decimal"></label>
-  </section>
-
   <section aria-labelledby="item-h">
     <h2 id="item-h">The item</h2>
-    <label class="field wide"><span>Start from</span>
-      <select id="preset"><option value="">My own size</option></select></label>
     <div class="row">
       <div class="seg" role="group" aria-label="Shape">
         <button type="button" data-shape="box">Box</button>
@@ -49,9 +40,24 @@
         <button type="button" data-unit="cm">cm</button>
       </div>
     </div>
+    <div class="row holds">
+      <label class="field"><span>Holds</span>
+        <input id="holds" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></label>
+      <label class="field"><span>Unit</span><select id="volume-unit"></select></label>
+    </div>
+    <label id="keep-row" class="check" hidden><input id="keep" type="checkbox">Keep holding this much when I change a size</label>
     <div id="fields"></div>
-    <p id="holds" class="small"></p>
+    <p class="small">Type what it holds, such as 22oz or 650 ml, and the shape resizes to fit. That is the inside, filled to the brim with straight sides, so a real container is a little bigger.</p>
+    <label class="field wide"><span>Or start from</span>
+      <select id="preset"><option value="">My own size</option></select></label>
     <p class="small">Sizes in the list are typical outside sizes. Check yours against the listing.</p>
+  </section>
+
+  <section aria-labelledby="things-h">
+    <h2 id="things-h">Next to</h2>
+    <div id="things" class="chips"></div>
+    <label id="hand-row" class="field wide" hidden><span id="hand-label"></span>
+      <input id="hand" type="number" inputmode="decimal"></label>
   </section>
   <p id="ar-note" class="small" hidden>To see it on your counter through the camera, open this in Chrome on an Android phone.</p>
 </main>

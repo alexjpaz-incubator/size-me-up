@@ -7,6 +7,8 @@ meal prep container" and wonder what that looks like.
 
 - **The item** is a box (length, width, height) or a cylinder (across, height), in inches or centimeters.
   Start from a common container or type your own size.
+- **Holds** sizes it by volume: type `22oz`, `650 ml`, `1.5 L` or `2 cups` and tap Box or Cylinder. The shape keeps
+  its proportions and resizes to hold that much; change one size and the others follow.
 - **Next to** puts true-scale things beside it: a soda can, a hand, a bank card, a phone, a dinner plate,
   a sheet of letter paper. Give your own hand's length and the hand becomes yours.
 - Under the picture it says the same in words: "A third as tall as a soda can, and 3 times as wide."

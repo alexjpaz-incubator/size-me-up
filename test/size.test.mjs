@@ -89,3 +89,48 @@ test('what a person types is read, or refused', () => {
   close(parseLength(' 19,5 ', 'cm'), 0.195);
   for (const bad of ['', 'abc', '0', '-2', '999']) assert.equal(parseLength(bad, 'in'), null);
 });
+
+test('a volume is read however it is typed', async () => {
+  const { parseVolume, VOLUME_UNITS } = await import('../src/size.js');
+  const oz = VOLUME_UNITS.floz.cubicMeters;
+  for (const text of ['22oz', '22 oz', '22 fl oz', '22 fl. oz.', '22 FL OZ', ' 22 ounces ']) {
+    const read = parseVolume(text, 'ml');
+    assert.equal(read.unit, 'floz', text);
+    close(read.cubicMeters, 22 * oz);
+  }
+  close(parseVolume('650ml').cubicMeters, 0.00065);
+  close(parseVolume('1,5 L').cubicMeters, 0.0015);
+  close(parseVolume('2 cups').cubicMeters, 16 * oz);
+  close(parseVolume('1 qt').cubicMeters, 32 * oz);
+  assert.deepEqual(parseVolume('500', 'ml'), { cubicMeters: 500e-6, unit: 'ml' });
+  close(parseVolume('.5', 'l').cubicMeters, 0.0005);
+  for (const bad of ['', 'oz', '22 bananas', '0', '-3 oz', '500 L', '1.2.3']) assert.equal(parseVolume(bad), null, bad);
+});
+
+test('a shape can be sized by what it holds', async () => {
+  const { fromVolume, keepVolume, scaleToVolume, VOLUME_UNITS } = await import('../src/size.js');
+  const target = 22 * VOLUME_UNITS.floz.cubicMeters;
+  const cup = { shape: 'cylinder', diameter: 0.1143, height: 0.0762 };
+  const sized = scaleToVolume(cup, target);
+  close(volume(sized), target);
+  close(sized.diameter / sized.height, cup.diameter / cup.height);
+  assert.equal(fromVolume(volume(sized), 'floz'), 22);
+  assert.equal(fromVolume(volume(sized), 'ml'), 651);
+  assert.equal(fromVolume(volume(sized), 'l'), 0.65);
+
+  const narrower = keepVolume({ ...sized, diameter: 0.08 }, 'diameter', target);
+  close(volume(narrower), target);
+  assert.equal(narrower.diameter, 0.08);
+  const shorter = keepVolume({ ...sized, height: 0.05 }, 'height', target);
+  close(volume(shorter), target);
+  assert.equal(shorter.height, 0.05);
+
+  const box = scaleToVolume({ shape: 'box', length: 0.2, width: 0.1, height: 0.05 }, target);
+  close(volume(box), target);
+  const longer = keepVolume({ ...box, length: 0.25 }, 'length', target);
+  close(volume(longer), target);
+  assert.equal(longer.width, box.width);
+  const taller = keepVolume({ ...box, height: 0.08 }, 'height', target);
+  close(volume(taller), target);
+  close(taller.length / taller.width, 2);
+});

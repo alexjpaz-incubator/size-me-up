@@ -1,7 +1,7 @@
 import { createScene } from './scene.js';
 import {
-  HAND_LENGTH, PRESETS, THINGS, UNITS, compare, formatLength, formatVolume, fromMeters, parseLength, sizedThing,
-  volume,
+  HAND_LENGTH, PRESETS, THINGS, UNITS, VOLUME_UNITS, compare, formatLength, fromMeters, fromVolume, keepVolume,
+  parseLength, parseVolume, scaleToVolume, sizedThing, volume,
 } from './size.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,9 +17,12 @@ const initial = {
   preset: PRESETS[0].id,
   item: { ...PRESETS[0].item },
   // What the other shape was last set to, so switching back and forth loses nothing.
-  other: { ...PRESETS.find((preset) => preset.item.shape === 'cylinder').item },
+  other: { ...PRESETS.find((preset) => preset.id === 'deli-16').item },
   things: ['can', 'hand'],
   hand: HAND_LENGTH,
+  volumeUnit: 'floz',
+  // Set when the person typed what it holds: the sizes then change to keep holding that much (cubic meters).
+  holds: null,
 };
 
 function load() {
@@ -47,7 +50,8 @@ function show() {
   const beside = things();
   scene.update(state.item, beside, state.unit);
   $('grid-note').textContent = `Each square is ${UNITS[state.unit].gridLabel}.`;
-  $('holds').textContent = `Holds up to ${formatVolume(volume(state.item))} if filled to the brim.`;
+  if (document.activeElement !== $('holds')) $('holds').value = fromVolume(state.holds ?? volume(state.item), state.volumeUnit);
+  $('keep-row').hidden = state.holds === null;
   $('compare').replaceChildren(...beside.map((thing) => {
     const line = document.createElement('li');
     line.textContent = compare(state.item, thing);
@@ -73,6 +77,16 @@ function drawFields() {
       state.item[key] = meters;
       state.preset = '';
       $('preset').value = '';
+      if (state.holds !== null) {
+        const kept = keepVolume(state.item, key, state.holds);
+        // Keep it something that can be drawn and typed back in.
+        if (Object.values(kept).every((value) => typeof value !== 'number' || (value >= 0.002 && value <= 3))) {
+          state.item = kept;
+          for (const [other] of FIELDS[kept.shape]) {
+            if (other !== key) $(`f-${other}`).value = fromMeters(kept[other], state.unit);
+          }
+        }
+      }
       show();
     });
     const name = document.createElement('span');
@@ -93,6 +107,8 @@ function drawControls() {
     chip.setAttribute('aria-pressed', String(state.things.includes(chip.dataset.thing)));
   }
   $('preset').value = state.preset;
+  $('volume-unit').value = state.volumeUnit;
+  $('keep').checked = state.holds !== null;
   $('hand').value = fromMeters(state.hand, state.unit);
   $('hand').step = UNITS[state.unit].step;
   $('hand-label').textContent = `Your hand, wrist to fingertip (${UNITS[state.unit].label})`;
@@ -106,6 +122,7 @@ $('preset').addEventListener('change', () => {
   if (preset.item.shape !== state.item.shape) state.other = state.item;
   state.item = { ...preset.item };
   state.preset = preset.id;
+  state.holds = null;
   drawControls();
   show();
 });
@@ -130,6 +147,7 @@ for (const button of document.querySelectorAll('[data-shape]')) {
   button.addEventListener('click', () => {
     if (button.dataset.shape === state.item.shape) return;
     [state.item, state.other] = [state.other, state.item];
+    if (state.holds !== null) state.item = scaleToVolume(state.item, state.holds);
     state.preset = '';
     drawControls();
     show();
@@ -143,6 +161,46 @@ for (const button of document.querySelectorAll('[data-unit]')) {
     show();
   });
 }
+
+$('volume-unit').append(...Object.entries(VOLUME_UNITS).map(([key, unit]) => new Option(unit.label, key)));
+
+// "22oz" in the field, or 22 with the unit beside it: the shape keeps its proportions and resizes to hold that.
+function readHolds() {
+  const read = parseVolume($('holds').value, state.volumeUnit);
+  $('holds').setAttribute('aria-invalid', String(read === null));
+  if (read === null) return;
+  state.volumeUnit = read.unit;
+  state.holds = read.cubicMeters;
+  state.item = scaleToVolume(state.item, read.cubicMeters);
+  state.preset = '';
+  drawControls();
+  show();
+}
+$('holds').addEventListener('input', readHolds);
+$('holds').addEventListener('blur', () => {
+  $('holds').setAttribute('aria-invalid', 'false');
+  show(); // back to a plain number, such as 22 for "22oz"
+});
+$('volume-unit').addEventListener('change', () => {
+  // With an amount just typed, the new unit applies to it: 22, then mL, means 22 mL. Otherwise it only converts.
+  state.volumeUnit = $('volume-unit').value;
+  if (typed && typed.holds === state.holds) {
+    $('holds').value = typed.text;
+    readHolds();
+    typed = { ...typed, holds: state.holds };
+  }
+  show();
+});
+// A bare amount the person typed, and what it came to, so a unit picked right after applies to it.
+let typed = null;
+$('holds').addEventListener('input', () => {
+  const text = $('holds').value.trim();
+  typed = /^[\d.,]+$/.test(text) ? { text, holds: state.holds } : null;
+});
+$('keep').addEventListener('change', () => {
+  state.holds = $('keep').checked ? volume(state.item) : null;
+  show();
+});
 
 $('hand').addEventListener('input', () => {
   const meters = parseLength($('hand').value, state.unit);

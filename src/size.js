@@ -141,3 +141,62 @@ export function parseLength(text, unit) {
   const meters = toMeters(value, unit);
   return meters > 3 ? null : meters;
 }
+
+// --- Sizing by what it holds ---
+
+export const VOLUME_UNITS = {
+  floz: { cubicMeters: FL_OZ, label: 'fl oz' },
+  ml: { cubicMeters: 1e-6, label: 'mL' },
+  l: { cubicMeters: 1e-3, label: 'L' },
+  cup: { cubicMeters: FL_OZ * 8, label: 'cups' },
+  qt: { cubicMeters: FL_OZ * 32, label: 'quarts' },
+};
+
+const VOLUME_WORDS = {
+  floz: ['oz', 'floz', 'ounce', 'ounces', 'fluidounce', 'fluidounces'],
+  ml: ['ml', 'milliliter', 'milliliters', 'millilitre', 'millilitres', 'cc'],
+  l: ['l', 'liter', 'liters', 'litre', 'litres'],
+  cup: ['c', 'cup', 'cups'],
+  qt: ['qt', 'qts', 'quart', 'quarts'],
+};
+
+// Reads "22oz", "22 fl. oz", "650 ml", "1,5 L" or a bare "22" (then in `unit`).
+// Returns { cubicMeters, unit }, or null when it isn't a volume.
+export function parseVolume(text, unit = 'floz') {
+  const found = /^\s*(\d*[.,]?\d+)\s*([a-z. ]*)$/i.exec(String(text));
+  if (!found) return null;
+  const amount = Number(found[1].replace(',', '.'));
+  const word = found[2].toLowerCase().replace(/[. ]/g, '');
+  const named = word ? Object.keys(VOLUME_WORDS).find((key) => VOLUME_WORDS[key].includes(word)) : unit;
+  if (!named || !(amount > 0)) return null;
+  const cubicMeters = amount * VOLUME_UNITS[named].cubicMeters;
+  return cubicMeters > 0.2 ? null : { cubicMeters, unit: named }; // 200 L: past that it is no container
+}
+
+// A number for the "Holds" field.
+export function fromVolume(cubicMeters, unit) {
+  const amount = cubicMeters / VOLUME_UNITS[unit].cubicMeters;
+  const places = amount >= 100 ? 0 : amount >= 10 ? 1 : 2;
+  return Number(amount.toFixed(places));
+}
+
+// The same shape and proportions, grown or shrunk until it holds this much.
+export function scaleToVolume(item, cubicMeters) {
+  const factor = Math.cbrt(cubicMeters / volume(item));
+  const scaled = { shape: item.shape };
+  for (const key of Object.keys(item)) if (key !== 'shape') scaled[key] = item[key] * factor;
+  return scaled;
+}
+
+// After the person changed `key`, change the rest so it still holds the same. A new width or length
+// changes the height; a new height changes how wide it is, keeping the outline's proportions.
+export function keepVolume(item, key, cubicMeters) {
+  if (item.shape === 'cylinder') {
+    return key === 'height'
+      ? { ...item, diameter: 2 * Math.sqrt(cubicMeters / (Math.PI * item.height)) }
+      : { ...item, height: cubicMeters / (Math.PI * (item.diameter / 2) ** 2) };
+  }
+  if (key !== 'height') return { ...item, height: cubicMeters / (item.length * item.width) };
+  const factor = Math.sqrt(cubicMeters / volume(item));
+  return { ...item, length: item.length * factor, width: item.width * factor };
+}
