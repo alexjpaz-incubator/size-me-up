@@ -13,7 +13,8 @@ try {
   for (const key in paint?.css ?? {}) root.style.setProperty('--' + key, paint.css[key]);
 } catch { /* storage is off: the page follows the phone */ }
 </script>
-<link rel="manifest" href="manifest.webmanifest">
+<!-- use-credentials: the sign-in in front of the app turns away a manifest request that comes without its cookie. -->
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
@@ -78,6 +79,9 @@ try {
     <div id="styles" class="seg" role="group" aria-label="How the things are drawn"></div>
     <h3>Skins</h3>
     <div id="skins"></div>
+    <h3>On your home screen</h3>
+    <button id="install" type="button" class="tool wide" hidden>Install Size Me Up</button>
+    <p id="install-note" class="small">To install, open the browser's menu and choose "Add to Home screen" or "Install app".</p>
     <p id="ar-note" class="small" hidden>To see it on your counter through the camera, open this in Chrome on an Android phone.</p>
   </section>
 
