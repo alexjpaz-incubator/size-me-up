@@ -118,7 +118,16 @@ try {
 
 <div id="ar-overlay" hidden>
   <p id="ar-hint"></p>
-  <div class="ar-bar"><span id="ar-size"></span><button id="ar-done" type="button" class="main">Done</button></div>
+  <div class="ar-foot">
+    <div id="ar-tools" class="ar-tools" hidden>
+      <button id="ar-move" type="button" class="chip" hidden>Move</button>
+      <button id="ar-left" type="button" class="chip" aria-label="Turn left">⟲</button>
+      <button id="ar-right" type="button" class="chip" aria-label="Turn right">⟳</button>
+      <button id="ar-things" type="button" class="chip" aria-pressed="true">Things</button>
+      <button id="ar-sizes" type="button" class="chip" aria-pressed="true">Sizes</button>
+    </div>
+    <div class="ar-bar"><span id="ar-size"></span><button id="ar-done" type="button" class="main">Done</button></div>
+  </div>
 </div>
 <script type="module" src="app.js"></script>
 </body></html>

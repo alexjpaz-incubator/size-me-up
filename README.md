@@ -27,6 +27,9 @@ The picture fills the screen and the controls float on it, upright or on its sid
 - In the words, each thing's name has its own color: tap it and its model lights up in that color, with a
   ring around it. Amounts such as "3 times" are tinted.
 - **On my counter** shows it all through the phone's camera, standing on a real surface at real size.
+  The item appears as soon as a level surface is found and follows the middle of the screen; a tap sets it
+  down, and **Move** picks it up again. It can be turned, the sizes can be hidden, and **Things** takes the
+  soda can and the rest away, to hold a real one (or a real hand) beside the item instead.
   This needs WebXR with hit testing: Chrome on an Android phone with ARCore. The button stays hidden
   where that is missing.
 
@@ -40,8 +43,9 @@ npm run build        # or: npm run watch
 python3 -m http.server 8000 -d public
 ```
 
-Then open http://localhost:8000. `npm test` runs the tests and the build. AR needs https, so try that on
-the deployed app.
+Then open http://localhost:8000. `npm test` runs the tests and the build. AR needs https and a phone, so try
+that on the deployed app or on a preview (below). `node tools/ar-check.mjs` walks through the camera view with a
+pretend phone (needs Playwright): it catches a broken step, not how it looks through a real camera.
 
 | Path | What |
 |---|---|
@@ -51,6 +55,7 @@ the deployed app.
 | `src/scene.js` | the 3D picture and AR ([three.js](https://threejs.org), MIT). One unit is one meter |
 | `src/app.js` | the page |
 | `public/` | what is served; `app.js` there is built |
+| `tools/ar-check.mjs` | tries the camera view without a phone |
 
 To add a thing to compare with: a line in `THINGS` (meters) and a builder of the same name in `scene.js`.
 The preset sizes are typical outside sizes, and makers differ.
@@ -59,3 +64,6 @@ The preset sizes are typical outside sizes, and makers differ.
 
 A merge to `main` deploys it (`.github/workflows/app.yml`).
 Cloudflare Access is in front, for the owner only. There is no database or bucket.
+
+A push to a `preview/...` or `claude/...` branch puts that branch at its own address, behind the same sign-in,
+and leaves the live app as it is (`.github/workflows/preview.yml`; the run's summary has the address).

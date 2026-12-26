@@ -175,6 +175,7 @@ export function createScene(canvas, labelLayer) {
   let labels = [];
   let state = null;
   let inAR = false;
+  const ar = { itemOnly: false, sizes: true }; // what the camera view shows; set from its buttons
   let lit = []; // the materials of the highlighted thing
   let was = '';
   let fading = 0;
@@ -185,7 +186,10 @@ export function createScene(canvas, labelLayer) {
   function clear(group) {
     group.traverse((node) => {
       node.geometry?.dispose();
-      for (const one of [node.material].flat()) one?.dispose(); // shared pattern textures are kept
+      for (const one of [node.material].flat()) {
+        if (one?.map?.userData.once) one.map.dispose(); // shared pattern textures are kept
+        one?.dispose();
+      }
     });
     group.clear();
   }
@@ -225,6 +229,58 @@ export function createScene(canvas, labelLayer) {
       return new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color }));
     };
     ground.add(lines(thin, tint.grid), lines(bold, tint.gridBold));
+  }
+
+  // A soft dark patch under the row, so it looks set down on the real surface and not floating over it.
+  let shade = null;
+  function buildShadow(size) {
+    if (!shade) {
+      const patch = document.createElement('canvas');
+      patch.width = patch.height = 128;
+      const pen = patch.getContext('2d');
+      const fade = pen.createRadialGradient(64, 64, 0, 64, 64, 64);
+      fade.addColorStop(0, '#000000aa');
+      fade.addColorStop(0.55, '#00000066');
+      fade.addColorStop(1, '#00000000');
+      pen.fillStyle = fade;
+      pen.fillRect(0, 0, 128, 128);
+      shade = new THREE.CanvasTexture(patch);
+    }
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(size.width * 1.5 + 0.03, size.depth * 1.5 + 0.03).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false }),
+    );
+    shadow.position.y = 0.0004;
+    shadow.renderOrder = -1;
+    return shadow;
+  }
+
+  // A label that lives in the scene, for the camera view: it stays the same size on screen from any distance.
+  function buildSign({ text, position, kind }) {
+    const board = document.createElement('canvas');
+    const pen = board.getContext('2d');
+    const font = '600 44px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    pen.font = font;
+    board.width = Math.ceil(pen.measureText(text).width) + 48;
+    board.height = 72;
+    pen.font = font; // a resized canvas forgets it
+    pen.fillStyle = kind === 'size' ? '#191b22e6' : '#ffffffe6';
+    pen.beginPath();
+    pen.roundRect(0, 0, board.width, board.height, 36);
+    pen.fill();
+    pen.fillStyle = kind === 'size' ? '#ffffff' : '#191b22';
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    pen.fillText(text, board.width / 2, board.height / 2 + 2);
+    const map = new THREE.CanvasTexture(board);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.userData.once = true;
+    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map, sizeAttenuation: false, depthTest: false, transparent: true }));
+    const tall = 0.042; // as tall as this many meters seen from one meter away
+    sign.scale.set((tall * board.width) / board.height, tall, 1);
+    sign.position.copy(position);
+    sign.renderOrder = 10;
+    return sign;
   }
 
   // Far enough back that everything fits in the part of the picture the controls leave free.
@@ -290,12 +346,14 @@ export function createScene(canvas, labelLayer) {
   // What to draw: { item, things (already sized), unit, placement, labels, refit }.
   // refit: false keeps the camera where it is, so a slider shows the item itself growing.
   function update(next) {
-    const { item, things, unit, placement = 'beside', handPose = 'auto', labels: showLabels = true, refit = true, highlight = '' } = next;
+    const { item, unit, placement = 'beside', handPose = 'auto', labels: showLabels = true, refit = true, highlight = '' } = next;
     const { skins = {}, style = 'real' } = next;
     const handModel = handModelOf(next.handModel).id;
     lit = [];
     clear(row);
     clear(ground);
+    // In the camera view the things can be left out, to hold a real one (or a real hand) beside the item.
+    const things = inAR && ar.itemOnly ? [] : next.things;
     const size = arrange(item, things, placement, handPose);
     const list = [];
     const built = buildItem(item, unit);
@@ -340,9 +398,14 @@ export function createScene(canvas, labelLayer) {
       const beside = place.pose === 'flat' && placement !== 'inside';
       if (beside) list.push({ text: thing.name, kind: 'name', position: new THREE.Vector3(place.x, place.y + top, place.z) });
     });
-    if (!inAR) buildGround(size, unit);
+    if (inAR) {
+      row.add(buildShadow(size));
+      if (showLabels && ar.sizes) for (const one of list) row.add(buildSign(one));
+    } else {
+      buildGround(size, unit);
+    }
     scene.background = inAR ? null : new THREE.Color(colors().bg);
-    setLabels(showLabels ? list : []);
+    setLabels(showLabels && !inAR ? list : []);
     state = { ...next, size };
     if (refit && !inAR) fit(size);
     row.updateMatrixWorld(true);
@@ -391,47 +454,39 @@ export function createScene(canvas, labelLayer) {
     }
   }
 
-  // overlay: the element shown on top of the camera. onPlaced(true|false), onEnd() tell the page what to show.
-  async function startAR(overlay, { onPlaced, onEnd }) {
+  // overlay: the element shown on top of the camera.
+  // onState('looking' | 'aiming' | 'placed') and onEnd() tell the page what to show.
+  // 'looking': no surface found yet. 'aiming': the row follows the middle of the screen over a surface.
+  // 'placed': the row stays where it was set down.
+  // Returns { session, move(), turn(degrees), show({ itemOnly, sizes }) }.
+  async function startAR(overlay, { onState, onEnd }) {
     const session = await navigator.xr.requestSession('immersive-ar', {
       requiredFeatures: ['hit-test'],
       optionalFeatures: ['dom-overlay'],
       domOverlay: { root: overlay },
     });
-    inAR = true;
-    const saved = { position: camera.position.clone(), quaternion: camera.quaternion.clone() };
-    ground.visible = false;
-    row.visible = false;
-    scene.background = null;
-    placeLabels();
+    // three.js also sets the lens of this camera to the phone's while the session runs.
+    const saved = { position: camera.position.clone(), quaternion: camera.quaternion.clone(), fov: camera.fov, zoom: camera.zoom, near: camera.near, far: camera.far };
+    const redraw = () => { if (state) update({ ...state, refit: false }); };
+    let hits = null;
+    let stage = '';
+    let turned = 0; // radians, on top of facing the person
+    const tell = (next) => {
+      if (next !== stage) onState(stage = next);
+    };
 
     const reticle = new THREE.Mesh(
       new THREE.RingGeometry(0.045, 0.055, 40).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x5ee08a }),
+      new THREE.MeshBasicMaterial({ color: 0x5ee08a, transparent: true, opacity: 0.9 }),
     );
     reticle.matrixAutoUpdate = false;
     reticle.visible = false;
     scene.add(reticle);
 
-    renderer.xr.setReferenceSpaceType('local');
-    await renderer.xr.setSession(session);
-    const viewer = await session.requestReferenceSpace('viewer');
-    const hits = await session.requestHitTestSource({ space: viewer });
-
-    const place = () => {
-      if (!reticle.visible) return;
-      reticle.matrix.decompose(row.position, row.quaternion, new THREE.Vector3());
-      // Turn the row to face the person, keeping it flat on the surface.
-      const eye = renderer.xr.getCamera().getWorldPosition(new THREE.Vector3());
-      row.rotation.set(0, Math.atan2(eye.x - row.position.x, eye.z - row.position.z), 0);
-      row.visible = true;
-      onPlaced(true);
-    };
-    session.addEventListener('select', place);
-
-    session.addEventListener('end', () => {
+    const leave = () => {
+      if (!reticle.parent) return;
       inAR = false;
-      hits.cancel?.();
+      hits?.cancel?.();
       renderer.setAnimationLoop(null);
       scene.remove(reticle);
       reticle.geometry.dispose();
@@ -442,22 +497,83 @@ export function createScene(canvas, labelLayer) {
       ground.visible = true;
       camera.position.copy(saved.position);
       camera.quaternion.copy(saved.quaternion);
+      Object.assign(camera, { fov: saved.fov, zoom: saved.zoom, near: saved.near, far: saved.far });
       onEnd();
       resize();
-      if (state) update(state);
+      if (state) update({ ...state, refit: true }); // with the things again, if they were left out
+    };
+    try {
+      renderer.xr.setReferenceSpaceType('local');
+      await renderer.xr.setSession(session);
+      // After three.js's own listener, which hands the picture back to the page first.
+      session.addEventListener('end', leave);
+      hits = await session.requestHitTestSource({ space: await session.requestReferenceSpace('viewer') });
+    } catch (error) {
+      await session.end().catch(() => {});
+      leave(); // if it ended before the listener was there
+      throw error;
+    }
+
+    inAR = true;
+    ground.visible = false;
+    row.visible = false;
+    redraw(); // without the grid and the page's labels, with the shadow and the signs
+
+    // A tap sets the row down. After that taps do nothing, so a stray one can't shift it: Move picks it up again.
+    session.addEventListener('select', () => {
+      if (stage !== 'aiming') return;
+      reticle.visible = false;
+      tell('placed');
     });
 
+    const spot = new THREE.Vector3();
+    const tilt = new THREE.Quaternion();
+    const up = new THREE.Vector3();
+    const eye = new THREE.Vector3();
     renderer.setAnimationLoop((time, frame) => {
-      if (frame) {
-        const hit = frame.getHitTestResults(hits)[0];
-        const pose = hit?.getPose(renderer.xr.getReferenceSpace());
-        reticle.visible = Boolean(pose);
-        if (pose) reticle.matrix.fromArray(pose.transform.matrix);
+      if (frame && stage !== 'placed') {
+        // The first surface that is close to level: a counter or a floor, not a wall.
+        let level = null;
+        for (const hit of frame.getHitTestResults(hits)) {
+          const pose = hit.getPose(renderer.xr.getReferenceSpace());
+          if (!pose) continue;
+          reticle.matrix.fromArray(pose.transform.matrix);
+          reticle.matrix.decompose(spot, tilt, up);
+          if (up.set(0, 1, 0).applyQuaternion(tilt).y > 0.85) {
+            level = pose;
+            break;
+          }
+        }
+        reticle.visible = Boolean(level);
+        if (level) {
+          renderer.xr.getCamera().getWorldPosition(eye);
+          row.position.copy(spot);
+          row.rotation.set(0, Math.atan2(eye.x - spot.x, eye.z - spot.z) + turned, 0);
+          row.visible = true;
+          tell('aiming');
+        } else if (stage !== 'aiming') {
+          tell('looking'); // once found, a lost surface leaves the row where it last was
+        }
       }
       renderer.render(scene, camera);
     });
-    onPlaced(false);
-    return session;
+    tell('looking');
+
+    return {
+      session,
+      move() {
+        if (stage === 'placed') tell('aiming');
+      },
+      turn(degrees) {
+        const by = THREE.MathUtils.degToRad(degrees);
+        turned += by;
+        row.rotation.y += by;
+      },
+      show(next) {
+        Object.assign(ar, next);
+        redraw();
+      },
+    };
   }
 
   return { update, setInsets, setTheme, arSupported, startAR, draw };

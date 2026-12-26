@@ -540,9 +540,41 @@ window.addEventListener('resize', measure);
 
 // --- AR ---
 
-let session = null;
-$('ar-done').addEventListener('click', () => session?.end());
-// A tap on a button over the camera must not also place the item.
+let ar = null; // the camera view while it is open: { session, move, turn, show }
+const arShows = { itemOnly: false, sizes: true };
+const AR_HINTS = {
+  looking: 'Point the camera at the counter and move the phone slowly, until the item appears.',
+  aiming: 'It follows the middle of the screen. Tap to set it down.',
+  placed: 'Walk around it to see it from every side. Move picks it up again.',
+};
+const AR_ERRORS = {
+  NotAllowedError: 'The camera view was not allowed. Allow the camera for this page, then try again.',
+  SecurityError: 'The camera view was not allowed. Allow the camera for this page, then try again.',
+  NotSupportedError: 'This phone could not start the camera view. It needs Google Play Services for AR, up to date.',
+};
+
+function drawAR() {
+  $('ar-things').setAttribute('aria-pressed', String(!arShows.itemOnly));
+  $('ar-things').hidden = !state.things.length;
+  $('ar-sizes').setAttribute('aria-pressed', String(arShows.sizes));
+  $('ar-sizes').hidden = !state.labels;
+}
+
+$('ar-done').addEventListener('click', () => ar?.session.end());
+$('ar-move').addEventListener('click', () => ar?.move());
+$('ar-left').addEventListener('click', () => ar?.turn(-15));
+$('ar-right').addEventListener('click', () => ar?.turn(15));
+$('ar-things').addEventListener('click', () => {
+  arShows.itemOnly = !arShows.itemOnly;
+  ar?.show(arShows);
+  drawAR();
+});
+$('ar-sizes').addEventListener('click', () => {
+  arShows.sizes = !arShows.sizes;
+  ar?.show(arShows);
+  drawAR();
+});
+// A tap on a button over the camera must not also set the item down.
 $('ar-overlay').addEventListener('beforexrselect', (event) => {
   if (event.target.closest('button')) event.preventDefault();
 });
@@ -554,21 +586,24 @@ $('ar').addEventListener('click', async () => {
     $('ar-overlay').hidden = false;
     $('ar-size').textContent = FIELDS[state.item.shape]
       .map(([key]) => formatLength(state.item[key], state.unit)).join(' × ');
-    session = await scene.startAR($('ar-overlay'), {
-      onPlaced(placed) {
-        $('ar-hint').textContent = placed
-          ? 'Tap another spot to move it. Walk around it to see it from every side.'
-          : 'Point the camera at the counter and move the phone slowly. Tap when the green ring is where you want it.';
+    drawAR();
+    ar = await scene.startAR($('ar-overlay'), {
+      onState(stage) {
+        $('ar-hint').textContent = AR_HINTS[stage];
+        $('ar-tools').hidden = stage === 'looking';
+        $('ar-move').hidden = stage !== 'placed';
       },
       onEnd() {
-        session = null;
+        ar = null;
         $('ar-overlay').hidden = true;
       },
     });
-  } catch {
+    ar.show(arShows);
+  } catch (error) {
     $('ar-overlay').hidden = true;
     $('ar-note').hidden = false;
-    $('ar-note').textContent = 'The camera view could not start. Allow the camera for this page, then try again.';
+    $('ar-note').textContent = AR_ERRORS[error?.name]
+      ?? `The camera view could not start (${error?.name || 'unknown reason'}). Try again, or reload the page.`;
     openPanel('panel-view');
   }
 });
