@@ -106,11 +106,16 @@ prefersDark.addEventListener('change', () => {
 const things = () => THINGS.filter((thing) => state.things.includes(thing.id)).map((thing) => sizedThing(thing, state.hand));
 
 // Draws the picture and every readout from `state`. refit: false leaves the camera alone.
+// One thing shown by itself while its look is chosen in Settings: its id, or ''. Never saved.
+let solo = '';
+
 function show({ refit = true } = {}) {
   const beside = things();
+  const alone = solo ? sizedThing(THINGS.find((thing) => thing.id === solo), state.hand) : null;
+  $('top').classList.toggle('solo', Boolean(alone));
   if (!state.things.includes(highlight)) highlight = '';
   scene.update({ item: state.item, things: beside, unit: state.unit, placement: state.placement, handPose: state.handPose, pinch: state.pinch, labels: state.labels, refit, highlight,
-    skins: state.skins, style: state.style, handModel: state.handModel, picture });
+    skins: state.skins, style: state.style, handModel: state.handModel, picture, solo: alone });
   const poses = arrange(state.item, beside, state.placement, state.handPose, undefined, state.pinch).things;
   $('compare').replaceChildren(...(state.words ? beside : []).map((thing, index) => {
     const line = document.createElement('li');
@@ -590,10 +595,11 @@ const settingsPanel = () => $('swipe-tray') ?? $('panel-view');
 const keepsOpen = () => document.body.classList.contains('tray-open');
 // Every set of choices that changes a look, as its name and its buttons.
 const choiceGroups = () => [
-  ['Theme', [...all('#themes [data-theme-choice]')]],
-  ['Drawn as', [...all('#styles [data-style]')]],
-  ['Hand shape', [...all('[data-hand-model]')]],
-  ...THINGS.map((thing) => [`${thing.name} skin`, [...all(`[data-skin-of="${thing.id}"]`)]]),
+  // The third is the thing a choice is about, shown by itself while choosing; '' means the whole picture.
+  ['Theme', [...all('#themes [data-theme-choice]')], ''],
+  ['Drawn as', [...all('#styles [data-style]')], ''],
+  ['Hand shape', [...all('[data-hand-model]')], 'hand'],
+  ...THINGS.map((thing) => [`${thing.name} skin`, [...all(`[data-skin-of="${thing.id}"]`)], thing.id]),
 ];
 const isPressed = (button) => button.getAttribute('aria-pressed') === 'true';
 let looksBefore = null; // what was chosen when Settings opened, for Undo
@@ -643,18 +649,27 @@ const quiet = (text) => Object.assign(document.createElement('button'), { type: 
     count.textContent = `${group}, ${index + 1} of ${buttons.length}. Swipe the picture for the next.`;
     for (const one of strip.children) one.setAttribute('aria-pressed', String(Number(one.dataset.group) === at));
   };
+  // Shows only the thing whose look is being chosen, so nothing else is in the way.
+  const focus = () => {
+    const next = tray.hidden ? '' : choiceGroups()[at][2];
+    if (next === solo) return;
+    solo = next;
+    show();
+  };
   const step = (by) => {
     const [, buttons] = choiceGroups()[at];
     const index = Math.max(0, buttons.findIndex(isPressed));
     const things = [...state.things];
     buttons[(index + by + buttons.length) % buttons.length].click();
-    // Trying on skins for a thing that is not shown puts it on screen only while its skins are open.
-    if (at < 3) state.things = things;
+    // Trying on a look never changes what is compared: the thing is shown by itself only while choosing.
+    state.things = things;
+    drawControls();
+    show();
     draw();
   };
   strip.append(...choiceGroups().map(([group], index) => {
     const button = chip(group, { group: index });
-    button.addEventListener('click', () => { at = index; draw(); });
+    button.addEventListener('click', () => { at = index; focus(); draw(); });
     return button;
   }));
   prev.addEventListener('click', () => step(-1));
@@ -665,6 +680,7 @@ const quiet = (text) => Object.assign(document.createElement('button'), { type: 
   afterSettings = (open) => {
     prev.hidden = !open;
     next.hidden = !open;
+    focus();
     if (open) draw();
   };
   // A sideways swipe on the picture steps; it does not turn the picture while this is open.

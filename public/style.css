@@ -157,3 +157,6 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
   /* Sideways the tray is on the right, so the right arrow stays clear of it. */
   .swipe-arrow[data-side="right"] { right: calc(var(--side) + var(--safe-r) + 8px); }
 }
+
+/* While one thing is shown by itself in Settings, the words about the item step out of the way. */
+#top.solo #compare, #top.solo #grid-note { visibility: hidden; }
